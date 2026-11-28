@@ -1,5 +1,5 @@
-# Render blueprint: hosts the ATG Spring Boot API on the free tier.
-# Database (Firestore), push (FCM) and app distribution stay on Firebase.
+# Render blueprint: hosts the ATG Spring Boot API. Firestore and FCM remain on Firebase;
+# uploaded files are stored on a mounted persistent disk.
 services:
   - type: web
     name: atg-api
@@ -8,6 +8,10 @@ services:
     dockerContext: ./backend
     plan: free
     healthCheckPath: /api/settings/public
+    disk:
+      name: atg-uploads
+      mountPath: /var/lib/atg
+      sizeGB: 10
     envVars:
       - key: SPRING_PROFILES_ACTIVE
         value: prod
@@ -19,8 +23,8 @@ services:
         value: "-Xmx320m -XX:MaxMetaspaceSize=120m -XX:ReservedCodeCacheSize=48m"
       - key: GOOGLE_APPLICATION_CREDENTIALS
         sync: false
-      - key: FIREBASE_STORAGE_BUCKET
-        value: atg-app-6908e.firebasestorage.app
+      - key: ATG_UPLOAD_DIR
+        value: /var/lib/atg/uploads
       - key: OPENAI_API_KEY
         sync: false
       - key: OPENAI_MODEL
@@ -41,13 +45,10 @@ services:
         value: "true"
       - key: MAIL_SMTP_SSL
         value: "false"
-      # Bootstrap admin for an empty database only; set the values in the Render
-      # dashboard so no credential lands in this public repository.
       - key: ADMIN_EMAIL
         sync: false
       - key: ADMIN_PASSWORD
         sync: false
-      # ATG_BASE_URL defaults to RENDER_EXTERNAL_URL in application-prod.properties.
   - type: web
     name: atg-app-web
     runtime: static

@@ -1,25 +1,21 @@
 package com.atg.api.web;
 
-import com.atg.api.service.FirebaseCourseAssetStorage;
-import com.atg.api.service.SupportService;
-import com.atg.api.model.User;
-import org.springframework.security.core.Authentication;
-import org.springframework.security.core.context.SecurityContextHolder;
 import com.atg.api.model.Room;
+import com.atg.api.model.User;
 import com.atg.api.repo.RoomRepository;
+import com.atg.api.repo.UserRepository;
+import com.atg.api.service.SupportService;
+import com.atg.api.service.VpsFileStorage;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.http.HttpStatus;
+import org.springframework.security.core.Authentication;
+import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.web.bind.annotation.*;
 import org.springframework.web.multipart.MultipartFile;
 import org.springframework.web.server.ResponseStatusException;
 
-import java.io.IOException;
-import java.nio.file.Files;
-import java.nio.file.Path;
-import java.nio.file.Paths;
 import java.util.Locale;
 import java.util.Map;
-import java.util.UUID;
 import java.util.Set;
 
 @RestController
@@ -40,24 +36,15 @@ public class UploadController extends BaseController {
             ".pdf", ".doc", ".docx", ".xls", ".xlsx", ".ppt", ".pptx",
             ".mp3", ".wav", ".m4a", ".aac", ".ogg", ".flac");
 
-    @Value("${app.upload.dir:./uploads}")
-    private String uploadDir;
-
-    @Value("${app.base-url:http://localhost:8080}")
-    private String baseUrl;
-
-    private final FirebaseCourseAssetStorage courseAssetStorage;
+    private final VpsFileStorage fileStorage;
     private final RoomRepository rooms;
     private final SupportService support;
 
-    public UploadController(
-            com.atg.api.repo.UserRepository users,
-            RoomRepository rooms,
-            FirebaseCourseAssetStorage courseAssetStorage,
-            SupportService support) {
+    public UploadController(UserRepository users, RoomRepository rooms,
+            VpsFileStorage fileStorage, SupportService support) {
         super(users);
         this.rooms = rooms;
-        this.courseAssetStorage = courseAssetStorage;
+        this.fileStorage = fileStorage;
         this.support = support;
     }
 
@@ -65,8 +52,7 @@ public class UploadController extends BaseController {
     public Map<String, Object> upload(@RequestParam("file") MultipartFile file) {
         if (file == null || file.isEmpty()) throw bad("No file received");
         if (file.getSize() > MAX_GENERAL_UPLOAD_BYTES) {
-            throw new ResponseStatusException(
-                    HttpStatus.PAYLOAD_TOO_LARGE, "Uploads must be 52 MB or smaller");
+            throw new ResponseStatusException(HttpStatus.PAYLOAD_TOO_LARGE, "Uploads must be 52 MB or smaller");
         }
         String type = file.getContentType() == null ? "" : file.getContentType().toLowerCase(Locale.ROOT);
         boolean image = type.startsWith("image/");
@@ -78,55 +64,38 @@ public class UploadController extends BaseController {
         }
         String name = file.getOriginalFilename() == null ? "proof" : file.getOriginalFilename();
         String ext = name.contains(".") ? name.substring(name.lastIndexOf('.')).toLowerCase(Locale.ROOT) : ".jpg";
-        if (ext.length() > 6) ext = ".jpg";
-        String stored = UUID.randomUUID() + ext;
-        try {
-            Path dir = Paths.get(uploadDir).toAbsolutePath().normalize();
-            Files.createDirectories(dir);
-            file.transferTo(dir.resolve(stored).toFile());
-        } catch (IOException e) {
-            throw new ResponseStatusException(HttpStatus.INTERNAL_SERVER_ERROR, "Could not save the file");
-        }
-        return Map.of("url", baseUrl + "/uploads/" + stored);
+        if (!ext.matches("\\.[a-z0-9]{1,5}")) ext = ".jpg";
+        return Map.of("url", fileStorage.storeUpload(file, ext));
     }
 
     @PostMapping("/support/conversations/{conversationId}/attachments")
-    public Map<String, Object> uploadSupportAttachment(
-            @PathVariable Long conversationId,
+    public Map<String, Object> uploadSupportAttachment(@PathVariable Long conversationId,
             @RequestParam("file") MultipartFile file,
             @RequestParam(value = "guestToken", required = false) String guestToken) {
         User user = currentUserOrNull();
-        if (user == null) {
-            support.validateGuestConversationAttachment(conversationId, guestToken);
-        } else {
-            support.validateUserConversationAttachment(conversationId, user);
-        }
+        if (user == null) support.validateGuestConversationAttachment(conversationId, guestToken);
+        else support.validateUserConversationAttachment(conversationId, user);
         String extension = chatAttachmentExtension(file);
-        String url = courseAssetStorage.storeSupportAttachment(
-                file, extension, chatAttachmentContentType(extension));
-        return Map.of("url", url);
+        return Map.of("url", fileStorage.storeSupportAttachment(
+                file, extension, chatAttachmentContentType(extension)));
     }
 
     @PostMapping("/rooms/{roomId}/attachments")
-    public Map<String, Object> uploadChatAttachment(
-            @PathVariable Long roomId,
+    public Map<String, Object> uploadChatAttachment(@PathVariable Long roomId,
             @RequestParam("file") MultipartFile file) {
         var user = me();
         Room room = rooms.findById(roomId)
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Room not found"));
-        MembershipAccess.requireAccess(
-                user, MembershipAccess.requiredForRoom(room), room.getName());
+        MembershipAccess.requireAccess(user, MembershipAccess.requiredForRoom(room), room.getName());
         String extension = chatAttachmentExtension(file);
-        String url = courseAssetStorage.storeChatAttachment(
-                file, extension, chatAttachmentContentType(extension));
-        return Map.of("url", url);
+        return Map.of("url", fileStorage.storeChatAttachment(
+                file, extension, chatAttachmentContentType(extension)));
     }
 
     static String chatAttachmentExtension(MultipartFile file) {
         if (file == null || file.isEmpty()) throw bad("No file received");
         if (file.getSize() > MAX_CHAT_ATTACHMENT_BYTES) {
-            throw new ResponseStatusException(
-                    HttpStatus.PAYLOAD_TOO_LARGE, "Chat files must be 80 MB or smaller");
+            throw new ResponseStatusException(HttpStatus.PAYLOAD_TOO_LARGE, "Chat files must be 80 MB or smaller");
         }
         String filename = file.getOriginalFilename() == null ? "" : file.getOriginalFilename();
         int dot = filename.lastIndexOf('.');
@@ -164,12 +133,9 @@ public class UploadController extends BaseController {
     }
 
     private User currentUserOrNull() {
-        Authentication authentication =
-                SecurityContextHolder.getContext().getAuthentication();
+        Authentication authentication = SecurityContextHolder.getContext().getAuthentication();
         if (authentication == null || !authentication.isAuthenticated()
-                || "anonymousUser".equals(authentication.getName())) {
-            return null;
-        }
+                || "anonymousUser".equals(authentication.getName())) return null;
         return users.findByEmailIgnoreCase(authentication.getName()).orElse(null);
     }
 
@@ -185,8 +151,7 @@ public class UploadController extends BaseController {
         if (!COURSE_ASSET_EXTENSIONS.contains(extension)) {
             throw bad("Upload an image, video, PDF, Office document, or audio file");
         }
-        String contentType = courseAssetContentType(extension);
-        return Map.of("url", courseAssetStorage.store(file, extension, contentType));
+        return Map.of("url", fileStorage.store(file, extension, courseAssetContentType(extension)));
     }
 
     private String courseAssetContentType(String extension) {
