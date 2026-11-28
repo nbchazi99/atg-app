@@ -20,24 +20,16 @@ public class FirestoreConfig {
     private static final Logger log = LoggerFactory.getLogger(FirestoreConfig.class);
 
     @Bean
-    public FirebaseApp firebaseApp(
-            @Value("${app.firebase.service-account:}") String serviceAccountPath,
-            @Value("${app.firebase.storage-bucket:}") String storageBucket)
+    public FirebaseApp firebaseApp(@Value("${app.firebase.service-account:}") String serviceAccountPath)
             throws IOException {
-        if (!FirebaseApp.getApps().isEmpty()) {
-            return FirebaseApp.getInstance();
-        }
+        if (!FirebaseApp.getApps().isEmpty()) return FirebaseApp.getInstance();
         FirebaseOptions.Builder options = FirebaseOptions.builder();
         if (serviceAccountPath != null && !serviceAccountPath.isBlank()) {
             options.setCredentials(GoogleCredentials.fromStream(new FileInputStream(serviceAccountPath)));
             log.info("Firebase initialized from service account {}", serviceAccountPath);
         } else {
-            // Cloud Run supplies credentials via the metadata server / GOOGLE_APPLICATION_CREDENTIALS
             options.setCredentials(GoogleCredentials.getApplicationDefault());
             log.info("Firebase initialized from application default credentials");
-        }
-        if (storageBucket != null && !storageBucket.isBlank()) {
-            options.setStorageBucket(storageBucket);
         }
         return FirebaseApp.initializeApp(options.build());
     }
