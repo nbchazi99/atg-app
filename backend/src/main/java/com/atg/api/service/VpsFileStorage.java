@@ -11,7 +11,6 @@ import org.springframework.web.server.ResponseStatusException;
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
-import java.nio.file.StandardCopyOption;
 import java.util.Set;
 import java.util.UUID;
 
@@ -34,22 +33,22 @@ public class VpsFileStorage {
     }
 
     public String store(MultipartFile file, String extension, String contentType) {
-        return store(file, "course-assets", extension);
+        return storeInFolder(file, "course-assets", extension);
     }
 
     public String storeChatAttachment(MultipartFile file, String extension, String contentType) {
-        return store(file, "chat-attachments", extension);
+        return storeInFolder(file, "chat-attachments", extension);
     }
 
     public String storeSupportAttachment(MultipartFile file, String extension, String contentType) {
-        return store(file, "support-attachments", extension);
+        return storeInFolder(file, "support-attachments", extension);
     }
 
     public String storeUpload(MultipartFile file, String extension) {
-        return store(file, "", extension);
+        return storeInFolder(file, "", extension);
     }
 
-    private String store(MultipartFile file, String folder, String extension) {
+    private String storeInFolder(MultipartFile file, String folder, String extension) {
         if (file == null || file.isEmpty()) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "No file received");
         }

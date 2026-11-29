@@ -28,6 +28,50 @@ class _ProfileScreenState extends State<ProfileScreen> {
   String? _pendingType;
   VoidCallback? _unbind;
 
+  @override
+  void initState() {
+    super.initState();
+    _load();
+    _unbind = realtime.bind({
+      AtgScope.myHome(session.id),
+      AtgScope.wallet(session.id),
+      AtgScope.rooms,
+      AtgScope.courses,
+    }, _load);
+  }
+
+  @override
+  void dispose() {
+    _unbind?.call();
+    super.dispose();
+  }
+
+  Future<void> _load() async {
+    try {
+      final results = await Future.wait([
+        api.me(),
+        api.purchases(),
+        api.wallet(),
+      ]);
+      if (!mounted) return;
+      await session.saveUser(results[0] as AppUser);
+      if (!mounted) return;
+      setState(() {
+        _purchases = results[1] as List<Purchase>;
+        _transactions = (results[2] as WalletData).transactions;
+        _loading = false;
+      });
+    } on ApiException catch (e) {
+      if (!mounted) return;
+      setState(() => _loading = false);
+      showToast(context, e.message);
+    } catch (_) {
+      if (!mounted) return;
+      setState(() => _loading = false);
+      showToast(context, 'Could not load your profile. Pull down to retry.');
+    }
+  }
+
   Future<void> _changeAvatar() async {
     XFile? image;
     try {
@@ -55,47 +99,6 @@ class _ProfileScreenState extends State<ProfileScreen> {
       if (mounted) showToast(context, e.message);
     } catch (_) {
       if (mounted) showToast(context, 'Could not update profile picture');
-    }
-  }
-
-  @override
-  void initState() {
-    super.initState();
-    _load();
-    _unbind = realtime.bind({
-      AtgScope.myHome(session.id),
-      AtgScope.wallet(session.id),
-      AtgScope.rooms,
-      AtgScope.courses,
-    }, _load);
-  }
-
-  @override
-  void dispose() {
-    _unbind?.call();
-    super.dispose();
-  }
-
-  Future<void> _load() async {
-    try {
-      final results = await Future.wait([
-        api.me(),
-        api.purchases(),
-        api.wallet(),
-      ]);
-      if (!mounted) return;
-      final user = results[0] as AppUser;
-      await session.saveUser(user);
-      if (!mounted) return;
-      setState(() {
-        _purchases = results[1] as List<Purchase>;
-        _transactions = (results[2] as WalletData).transactions;
-        _loading = false;
-      });
-    } on ApiException catch (e) {
-      if (!mounted) return;
-      setState(() => _loading = false);
-      showToast(context, e.message);
     }
   }
 
@@ -138,10 +141,6 @@ class _ProfileScreenState extends State<ProfileScreen> {
       final url = await api.uploadImage(proof);
       final purchase = await api.purchase(type, proofUrl: url);
       if (!mounted) return;
-      setState(() {
-        _ordering = false;
-        _pendingType = null;
-      });
       await showMessage(
         context,
         'Request filed',
@@ -150,12 +149,22 @@ class _ProfileScreenState extends State<ProfileScreen> {
       );
       if (mounted) await _load();
     } on ApiException catch (e) {
-      if (!mounted) return;
-      setState(() {
-        _ordering = false;
-        _pendingType = null;
-      });
-      showMessage(context, 'Could not file the purchase', e.message);
+      if (mounted) showMessage(context, 'Could not file the purchase', e.message);
+    } catch (_) {
+      if (mounted) {
+        showMessage(
+          context,
+          'Could not file the purchase',
+          'Please check your connection and try again.',
+        );
+      }
+    } finally {
+      if (mounted) {
+        setState(() {
+          _ordering = false;
+          _pendingType = null;
+        });
+      }
     }
   }
 
@@ -163,7 +172,8 @@ class _ProfileScreenState extends State<ProfileScreen> {
     final confirmed = await confirmAction(
       context,
       title: 'Sign out?',
-      message: 'Your session on this phone ends. Courses, purchases and requests stay on your account.',
+      message:
+          'Your session on this phone ends. Courses, purchases and requests stay on your account.',
       confirmLabel: 'Sign out',
       cancelLabel: 'Stay',
       destructive: true,
@@ -186,191 +196,131 @@ class _ProfileScreenState extends State<ProfileScreen> {
             children: [
               const DetailHeader(title: 'Profile'),
               Expanded(
-                child: ListView(
-                  padding: const EdgeInsets.fromLTRB(16, 4, 16, 28),
-                  children: [
-                    _identityCard(),
-                    SurfaceCard(
-                      padding: const EdgeInsets.all(14),
-                      onTap: () => Navigator.of(context).push(
-                        MaterialPageRoute(
-                          builder: (_) => const SettingsScreen(),
-                        ),
-                      ),
-                      child: Row(
-                        children: [
-                          Icon(
-                            Icons.settings_outlined,
-                            color: AtgColors.gold,
-                            size: 20,
-                          ),
-                          const SizedBox(width: 10),
-                          Expanded(
-                            child: Column(
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              children: [
-                                Text('Settings', style: AtgText.h3),
-                                SizedBox(height: 2),
-                                Text(
-                                  'Appearance and app preferences.',
-                                  style: AtgText.small,
-                                ),
-                              ],
-                            ),
-                          ),
-                          const SizedBox(height: 8),
-                          SurfaceCard(
-                            padding: const EdgeInsets.all(14),
-                            onTap: () => Navigator.of(context).push(
-                              MaterialPageRoute(
-                                builder: (_) => const SupportScreen(),
-                              ),
-                            ),
-                            child: Row(
-                              children: [
-                                Icon(
-                                  Icons.support_agent_rounded,
-                                  color: AtgColors.gold,
-                                  size: 20,
-                                ),
-                                const SizedBox(width: 10),
-                                Expanded(
-                                  child: Column(
-                                    crossAxisAlignment: CrossAxisAlignment.start,
-                                    children: [
-                                      Text('Help & Support', style: AtgText.h3),
-                                      const SizedBox(height: 2),
-                                      Text(
-                                        'Chat with ATG AI or follow a support ticket.',
-                                        style: AtgText.small,
-                                      ),
-                                    ],
-                                  ),
-                                ),
-                                Icon(
-                                  Icons.chevron_right_rounded,
-                                  color: AtgColors.muted,
-                                ),
-                              ],
-                            ),
-                          ),
-                          Icon(
-                            Icons.chevron_right_rounded,
-                            color: AtgColors.muted,
-                          ),
-                        ],
-                      ),
-                    ),
-                    const SizedBox(height: 14),
-                    _membershipCard(),
-                    if (session.isAdmin) ...[
+                child: RefreshIndicator(
+                  color: AtgColors.primary,
+                  onRefresh: _load,
+                  child: ListView(
+                    physics: const AlwaysScrollableScrollPhysics(),
+                    padding: const EdgeInsets.fromLTRB(16, 4, 16, 28),
+                    children: [
+                      _identityCard(),
                       const SizedBox(height: 14),
                       SurfaceCard(
                         padding: const EdgeInsets.all(14),
                         onTap: () => Navigator.of(context).push(
                           MaterialPageRoute(
-                            builder: (_) => const AdminScreen(),
+                            builder: (_) => const SettingsScreen(),
                           ),
                         ),
-                        child: Row(
-                          children: [
-                            Icon(
-                              Icons.shield_outlined,
-                              size: 20,
-                              color: AtgColors.gold,
-                            ),
-                            SizedBox(width: 10),
-                            Expanded(
-                              child: Column(
-                                crossAxisAlignment: CrossAxisAlignment.start,
-                                children: [
-                                  Text('Admin dashboard', style: AtgText.h3),
-                                  SizedBox(height: 2),
-                                  Text(
-                                    'Review requests, users, signals, courses and settings.',
-                                    style: AtgText.small,
-                                  ),
-                                ],
-                              ),
-                            ),
-                            Icon(
-                              Icons.chevron_right_rounded,
-                              size: 20,
-                              color: AtgColors.muted,
-                            ),
-                          ],
+                        child: const _NavigationRow(
+                          icon: Icons.settings_outlined,
+                          title: 'Settings',
+                          subtitle: 'Appearance and app preferences.',
                         ),
+                      ),
+                      const SizedBox(height: 10),
+                      SurfaceCard(
+                        padding: const EdgeInsets.all(14),
+                        onTap: () => Navigator.of(context).push(
+                          MaterialPageRoute(
+                            builder: (_) => const SupportScreen(),
+                          ),
+                        ),
+                        child: const _NavigationRow(
+                          icon: Icons.support_agent_rounded,
+                          title: 'Help & Support',
+                          subtitle: 'Chat with ATG AI or follow a support ticket.',
+                        ),
+                      ),
+                      const SizedBox(height: 14),
+                      _membershipCard(),
+                      if (session.isAdmin) ...[
+                        const SizedBox(height: 14),
+                        SurfaceCard(
+                          padding: const EdgeInsets.all(14),
+                          onTap: () => Navigator.of(context).push(
+                            MaterialPageRoute(
+                              builder: (_) => const AdminScreen(),
+                            ),
+                          ),
+                          child: const _NavigationRow(
+                            icon: Icons.shield_outlined,
+                            title: 'Admin dashboard',
+                            subtitle:
+                                'Review requests, users, signals, courses and settings.',
+                          ),
+                        ),
+                      ],
+                      const Padding(
+                        padding: EdgeInsets.fromLTRB(2, 22, 2, 8),
+                        child: SectionLabel('PURCHASES'),
+                      ),
+                      if (_loading && _purchases.isEmpty)
+                        const LoadingBlock(padding: 16)
+                      else if (_purchases.isEmpty)
+                        const SurfaceCard(
+                          padding: EdgeInsets.all(14),
+                          child: Text('No purchases yet.', style: AtgText.small),
+                        )
+                      else
+                        SurfaceCard(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 14,
+                            vertical: 4,
+                          ),
+                          child: Column(
+                            children: [
+                              for (var i = 0; i < _purchases.length; i++)
+                                _PurchaseRow(
+                                  purchase: _purchases[i],
+                                  showDivider: i != _purchases.length - 1,
+                                ),
+                            ],
+                          ),
+                        ),
+                      const Padding(
+                        padding: EdgeInsets.fromLTRB(2, 22, 2, 8),
+                        child: SectionLabel('RECENT ACTIVITY'),
+                      ),
+                      if (_transactions.isEmpty)
+                        const SurfaceCard(
+                          padding: EdgeInsets.all(14),
+                          child: Text(
+                            'Deposits and withdrawals show up here.',
+                            style: AtgText.small,
+                          ),
+                        )
+                      else
+                        SurfaceCard(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 14,
+                            vertical: 2,
+                          ),
+                          child: Column(
+                            children: [
+                              for (var i = 0; i < _transactions.length; i++)
+                                TxRow(
+                                  tx: _transactions[i],
+                                  showDivider: i != _transactions.length - 1,
+                                ),
+                            ],
+                          ),
+                        ),
+                      const SizedBox(height: 22),
+                      OutlineButton(
+                        label: 'Sign out',
+                        icon: Icons.logout_rounded,
+                        foreground: AtgColors.redText,
+                        onPressed: _logout,
+                      ),
+                      const SizedBox(height: 14),
+                      Text(
+                        'Education and signals only. No financial advice.',
+                        textAlign: TextAlign.center,
+                        style: TextStyle(fontSize: 10.5, color: AtgColors.muted),
                       ),
                     ],
-                    const Padding(
-                      padding: EdgeInsets.fromLTRB(2, 22, 2, 8),
-                      child: SectionLabel('PURCHASES'),
-                    ),
-                    if (_loading && _purchases.isEmpty)
-                      const LoadingBlock(padding: 16)
-                    else if (_purchases.isEmpty)
-                      const SurfaceCard(
-                        padding: EdgeInsets.all(14),
-                        child: Text('No purchases yet.', style: AtgText.small),
-                      )
-                    else
-                      SurfaceCard(
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: 14,
-                          vertical: 4,
-                        ),
-                        child: Column(
-                          children: [
-                            for (var i = 0; i < _purchases.length; i++)
-                              _PurchaseRow(
-                                purchase: _purchases[i],
-                                showDivider: i != _purchases.length - 1,
-                              ),
-                          ],
-                        ),
-                      ),
-                    const Padding(
-                      padding: EdgeInsets.fromLTRB(2, 22, 2, 8),
-                      child: SectionLabel('RECENT ACTIVITY'),
-                    ),
-                    if (_transactions.isEmpty)
-                      const SurfaceCard(
-                        padding: EdgeInsets.all(14),
-                        child: Text(
-                          'Deposits and withdrawals show up here.',
-                          style: AtgText.small,
-                        ),
-                      )
-                    else
-                      SurfaceCard(
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: 14,
-                          vertical: 2,
-                        ),
-                        child: Column(
-                          children: [
-                            for (var i = 0; i < _transactions.length; i++)
-                              TxRow(
-                                tx: _transactions[i],
-                                showDivider: i != _transactions.length - 1,
-                              ),
-                          ],
-                        ),
-                      ),
-                    const SizedBox(height: 22),
-                    OutlineButton(
-                      label: 'Sign out',
-                      icon: Icons.logout_rounded,
-                      foreground: AtgColors.redText,
-                      onPressed: _logout,
-                    ),
-                    const SizedBox(height: 14),
-                    Text(
-                      'Education and signals only. No financial advice.',
-                      textAlign: TextAlign.center,
-                      style: TextStyle(fontSize: 10.5, color: AtgColors.muted),
-                    ),
-                  ],
+                  ),
                 ),
               ),
             ],
@@ -399,10 +349,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
                 const SizedBox(height: 2),
                 Text(session.email, style: AtgText.small),
                 if (session.phone.isNotEmpty)
-                  Text(
-                    session.phone,
-                    style: AtgText.small.copyWith(fontSize: 11.5),
-                  ),
+                  Text(session.phone, style: AtgText.small),
                 const SizedBox(height: 8),
                 Wrap(
                   spacing: 6,
@@ -443,9 +390,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
   }
 
   Widget _membershipCard() {
-    final derivActive = session.membership == 'DERIV_VIP';
-    final weltradeActive = session.membership == 'WELTRADE_VIP';
-
+    final membership = session.membership;
     return SurfaceCard(
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -455,10 +400,10 @@ class _ProfileScreenState extends State<ProfileScreen> {
               const Expanded(child: SectionLabel('VIP MEMBERSHIP')),
               AtgPill(
                 text: session.membershipText.toUpperCase(),
-                background: session.membership == 'NONE'
+                background: membership == 'NONE'
                     ? AtgColors.greyChip
                     : AtgColors.greenBg,
-                foreground: session.membership == 'NONE'
+                foreground: membership == 'NONE'
                     ? AtgColors.muted
                     : AtgColors.greenText,
               ),
@@ -466,8 +411,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
           ),
           const SizedBox(height: 8),
           const Text(
-            'VIP rooms are included with Deriv VIP or Weltrade VIP. Pay \$30.00 to the desk, attach the proof, and '
-            'the rooms open after the administrator approves it.',
+            'VIP rooms are included with Deriv VIP or Weltrade VIP. Pay \$30.00 to the desk, attach the proof, and the rooms open after the administrator approves it.',
             style: AtgText.bodySmall,
           ),
           const SizedBox(height: 14),
@@ -476,27 +420,27 @@ class _ProfileScreenState extends State<ProfileScreen> {
               Expanded(
                 child: _MembershipOption(
                   title: 'Deriv VIP',
-                  badge: 'D',
-                  active: derivActive,
+                  active: membership == 'DERIV_VIP',
                   busy: _pendingType == 'VIP_DERIV',
-                  onTap: derivActive ? null : () => _join('VIP_DERIV'),
+                  onTap: membership == 'DERIV_VIP' ? null : () => _join('VIP_DERIV'),
                 ),
               ),
               const SizedBox(width: 10),
               Expanded(
                 child: _MembershipOption(
                   title: 'Weltrade VIP',
-                  badge: 'W',
-                  active: weltradeActive,
+                  active: membership == 'WELTRADE_VIP',
                   busy: _pendingType == 'VIP_WELTRADE',
-                  onTap: weltradeActive ? null : () => _join('VIP_WELTRADE'),
+                  onTap: membership == 'WELTRADE_VIP'
+                      ? null
+                      : () => _join('VIP_WELTRADE'),
                 ),
               ),
             ],
           ),
           if (_ordering) ...[
             const SizedBox(height: 12),
-            Row(
+            const Row(
               children: [
                 SizedBox(
                   width: 16,
@@ -517,17 +461,48 @@ class _ProfileScreenState extends State<ProfileScreen> {
   }
 }
 
+class _NavigationRow extends StatelessWidget {
+  const _NavigationRow({
+    required this.icon,
+    required this.title,
+    required this.subtitle,
+  });
+
+  final IconData icon;
+  final String title;
+  final String subtitle;
+
+  @override
+  Widget build(BuildContext context) {
+    return Row(
+      children: [
+        Icon(icon, color: AtgColors.gold, size: 20),
+        const SizedBox(width: 10),
+        Expanded(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(title, style: AtgText.h3),
+              const SizedBox(height: 2),
+              Text(subtitle, style: AtgText.small),
+            ],
+          ),
+        ),
+        const Icon(Icons.chevron_right_rounded, color: AtgColors.muted),
+      ],
+    );
+  }
+}
+
 class _MembershipOption extends StatelessWidget {
   const _MembershipOption({
     required this.title,
-    required this.badge,
     required this.active,
     required this.busy,
     required this.onTap,
   });
 
   final String title;
-  final String badge;
   final bool active;
   final bool busy;
   final VoidCallback? onTap;
@@ -549,40 +524,7 @@ class _MembershipOption extends StatelessWidget {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Row(
-              children: [
-                Container(
-                  width: 28,
-                  height: 28,
-                  alignment: Alignment.center,
-                  decoration: BoxDecoration(
-                    color: AtgColors.primarySoft,
-                    shape: BoxShape.circle,
-                  ),
-                  child: Text(
-                    badge,
-                    style: TextStyle(
-                      fontSize: 11,
-                      fontWeight: FontWeight.w800,
-                      color: AtgColors.gold,
-                    ),
-                  ),
-                ),
-                const SizedBox(width: 8),
-                Expanded(
-                  child: Text(
-                    title,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: TextStyle(
-                      fontSize: 12.5,
-                      fontWeight: FontWeight.w700,
-                      color: AtgColors.ink,
-                    ),
-                  ),
-                ),
-              ],
-            ),
+            Text(title, style: AtgText.h3),
             const SizedBox(height: 8),
             Text(
               busy
@@ -634,10 +576,7 @@ class _PurchaseRow extends StatelessWidget {
                   children: [
                     Text(_label(purchase.type), style: AtgText.h3),
                     const SizedBox(height: 2),
-                    Text(
-                      timeAgo(purchase.createdAt),
-                      style: AtgText.small.copyWith(fontSize: 11.5),
-                    ),
+                    Text(timeAgo(purchase.createdAt), style: AtgText.small),
                   ],
                 ),
               ),
