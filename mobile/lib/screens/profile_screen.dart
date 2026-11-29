@@ -440,7 +440,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
           ),
           if (_ordering) ...[
             const SizedBox(height: 12),
-            const Row(
+            Row(
               children: [
                 SizedBox(
                   width: 16,
@@ -450,8 +450,8 @@ class _ProfileScreenState extends State<ProfileScreen> {
                     color: AtgColors.gold,
                   ),
                 ),
-                SizedBox(width: 8),
-                Text('Filing your proof…', style: AtgText.small),
+                const SizedBox(width: 8),
+                const Text('Filing your proof…', style: AtgText.small),
               ],
             ),
           ],
@@ -488,7 +488,7 @@ class _NavigationRow extends StatelessWidget {
             ],
           ),
         ),
-        const Icon(Icons.chevron_right_rounded, color: AtgColors.muted),
+        Icon(Icons.chevron_right_rounded, color: AtgColors.muted),
       ],
     );
   }
