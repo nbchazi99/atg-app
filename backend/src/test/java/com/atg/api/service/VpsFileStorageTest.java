@@ -30,7 +30,7 @@ class VpsFileStorageTest {
         assertThat(url).startsWith("https://api.example.test/uploads/support-attachments/");
         Matcher filename = Pattern.compile("/uploads/support-attachments/([0-9a-f-]{36}\\.pdf)$")
                 .matcher(url);
-        assertThat(filename.matches()).isTrue();
+        assertThat(filename.find()).isTrue();
         assertThat(Files.readAllBytes(uploadRoot.resolve("support-attachments")
                 .resolve(filename.group(1)))).containsExactly(1, 2, 3);
     }
