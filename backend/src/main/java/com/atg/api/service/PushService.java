@@ -1,6 +1,8 @@
 package com.atg.api.service;
 
 import com.atg.api.model.PushToken;
+import com.atg.api.model.Room;
+import com.atg.api.model.RoomMessage;
 import com.atg.api.model.Signal;
 import com.atg.api.model.User;
 import com.atg.api.repo.PushTokenRepository;
@@ -18,6 +20,7 @@ import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Service;
 
 import java.util.List;
+import java.util.Objects;
 
 @Service
 public class PushService {
@@ -26,6 +29,7 @@ public class PushService {
     private static final String OPEN_FLOOR = "OPEN FLOOR";
     private static final String DERIV_VIP = "DERIV VIP";
     private static final String WELTRADE_VIP = "WELTRADE VIP";
+    private static final int MAX_MESSAGE_PREVIEW_LENGTH = 120;
 
     private final PushTokenRepository tokens;
     private final UserRepository users;
@@ -62,6 +66,35 @@ public class PushService {
             // Signal creation is authoritative; push delivery must not fail the publish request.
             log.warn("Could not dispatch push for signal {}", signal.getId(), error);
         }
+    }
+
+    /** Notify accessible room members about each newly stored message, excluding its author. */
+    public void notifyRoomMessage(Room room, User author, RoomMessage message) {
+        try {
+            String requiredMembership = MembershipAccess.requiredForRoom(room);
+            List<String> recipientTokens = users.findAll().stream()
+                    .filter(user -> !Objects.equals(user.getId(), author.getId()))
+                    .filter(user -> MembershipAccess.canAccess(user, requiredMembership))
+                    .flatMap(user -> tokens.findByUserId(user.getId()).stream())
+                    .map(PushToken::getToken)
+                    .filter(token -> token != null && !token.isBlank())
+                    .distinct()
+                    .toList();
+            String title = room.getName() + " · " + author.getName();
+            String text = message.getText() == null ? "" : message.getText().trim();
+            String body = text.isEmpty() ? "Sent an attachment" : truncate(text);
+            int sent = sendToTokens(recipientTokens, title, body);
+            log.info("Room message push dispatch completed: roomId={}, messageId={}, recipients={}, sent={}",
+                    room.getId(), message.getId(), recipientTokens.size(), sent);
+        } catch (RuntimeException error) {
+            // Message persistence is authoritative; push delivery is best-effort.
+            log.warn("Could not dispatch push for room {} message {}", room.getId(), message.getId(), error);
+        }
+    }
+
+    private static String truncate(String text) {
+        return text.length() <= MAX_MESSAGE_PREVIEW_LENGTH
+                ? text : text.substring(0, MAX_MESSAGE_PREVIEW_LENGTH - 1) + "…";
     }
 
     private static boolean canReceiveSignal(User user, String audience) {

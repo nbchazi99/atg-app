@@ -3,6 +3,7 @@ package com.atg.api.web;
 import com.atg.api.model.*;
 import com.atg.api.realtime.RealtimeHub;
 import com.atg.api.repo.*;
+import com.atg.api.service.PushService;
 import jakarta.validation.Valid;
 import org.springframework.http.HttpStatus;
 import org.springframework.web.bind.annotation.*;
@@ -26,15 +27,17 @@ public class RoomController extends BaseController {
     private final RoomMessageRepository messages;
     private final RoomPostRepository posts;
     private final RealtimeHub realtime;
+    private final PushService push;
 
     public RoomController(UserRepository users, RoomRepository rooms,
                           RoomMessageRepository messages, RoomPostRepository posts,
-                          RealtimeHub realtime) {
+                          RealtimeHub realtime, PushService push) {
         super(users);
         this.rooms = rooms;
         this.messages = messages;
         this.posts = posts;
         this.realtime = realtime;
+        this.push = push;
     }
 
     @GetMapping
@@ -233,6 +236,7 @@ public class RoomController extends BaseController {
         }
         realtime.publish(RealtimeHub.ROOMS, Map.of("roomId", roomId, "kind", "message"));
         realtime.publish(RealtimeHub.roomScope(roomId), Map.of("roomId", roomId, "kind", "message"));
+        push.notifyRoomMessage(room, user, m);
         return m;
     }
 

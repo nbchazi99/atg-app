@@ -24,8 +24,8 @@ class MainActivity : FlutterActivity() {
                     result.notImplemented()
                     return@setMethodCallHandler
                 }
-                val title = call.argument<String>("title") ?: "New trading signal"
-                val body = call.argument<String>("body") ?: "A new signal is available."
+                val title = call.argument<String>("title") ?: "New ATG message"
+                val body = call.argument<String>("body") ?: "There is a new update."
                 val manager = getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
                 val notification = NotificationCompat.Builder(this, channelId)
                     .setSmallIcon(R.drawable.ic_notification)
@@ -51,10 +51,10 @@ class MainActivity : FlutterActivity() {
             .build()
         val channel = NotificationChannel(
             channelId,
-            "Trading signals",
+            "ATG alerts",
             NotificationManager.IMPORTANCE_HIGH
         ).apply {
-            description = "Alerts when a new trading signal is published"
+            description = "Sound and notification alerts for new ATG activity"
             setSound(sound, audioAttributes)
             enableVibration(true)
         }
