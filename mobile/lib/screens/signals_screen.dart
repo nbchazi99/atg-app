@@ -18,8 +18,8 @@ class SignalsScreen extends StatefulWidget {
 }
 
 class _SignalsScreenState extends State<SignalsScreen> {
-  static const _filters = ['LIVE', 'OPEN', 'INNER', 'CLOSED'];
-  static const _labels = ['Live', 'Open', 'Inner', 'Closed'];
+  static const _filters = ['LIVE', 'CLOSED'];
+  static const _labels = ['Live', 'Closed'];
 
   int _filter = 0;
   List<Signal> _items = const [];

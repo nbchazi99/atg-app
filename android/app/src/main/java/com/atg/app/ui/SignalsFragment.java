@@ -32,7 +32,7 @@ public class SignalsFragment extends Fragment {
     private SwipeRefreshLayout swipe;
     private View empty;
     private TextView subtitle;
-    private MaterialButton chipLive, chipOpen, chipInner, chipClosed;
+    private MaterialButton chipLive, chipClosed;
     private String filter = "LIVE";
 
     @Nullable
@@ -57,13 +57,8 @@ public class SignalsFragment extends Fragment {
                 Ui.alert(requireContext(), "Notifications", "New signals and updates land here. You are all caught up."));
 
         chipLive = view.findViewById(R.id.btnFilterLive);
-        chipOpen = view.findViewById(R.id.btnFilterOpen);
-        chipInner = view.findViewById(R.id.btnFilterInner);
         chipClosed = view.findViewById(R.id.btnFilterClosed);
-
         chipLive.setOnClickListener(v -> select(chipLive, "LIVE"));
-        chipOpen.setOnClickListener(v -> select(chipOpen, "OPEN"));
-        chipInner.setOnClickListener(v -> select(chipInner, "INNER"));
         chipClosed.setOnClickListener(v -> select(chipClosed, "CLOSED"));
 
         RecyclerView list = view.findViewById(R.id.rvSignals);
@@ -82,8 +77,6 @@ public class SignalsFragment extends Fragment {
     private void select(MaterialButton chip, String value) {
         filter = value;
         Ui.setChip(chipLive, chip == chipLive);
-        Ui.setChip(chipOpen, chip == chipOpen);
-        Ui.setChip(chipInner, chip == chipInner);
         Ui.setChip(chipClosed, chip == chipClosed);
         load();
     }
@@ -112,6 +105,5 @@ public class SignalsFragment extends Fragment {
                 Ui.toast(requireContext(), ApiClient.connectionMessage(t));
             }
         });
-
     }
 }
