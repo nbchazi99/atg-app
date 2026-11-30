@@ -17,7 +17,6 @@ import 'glossary_screen.dart';
 import 'pip_calculator_screen.dart';
 import 'profile_screen.dart';
 import 'signal_detail_screen.dart';
-import 'settings_screen.dart';
 import 'support_screen.dart';
 import 'withdraw_screen.dart';
 
@@ -228,42 +227,6 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
                           ],
                         ),
                       ),
-                      Icon(
-                        Icons.chevron_right_rounded,
-                        color: AtgColors.muted,
-                      ),
-                    ],
-                  ),
-                ),
-              ),
-              Padding(
-                padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
-                child: SurfaceCard(
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 14,
-                    vertical: 10,
-                  ),
-                  onTap: () => Navigator.of(context).push(
-                    MaterialPageRoute(
-                      builder: (_) => const SettingsScreen(),
-                    ),
-                  ),
-                  child: Row(
-                    children: [
-                      Icon(
-                        Icons.palette_outlined,
-                        color: AtgColors.gold,
-                        size: 20,
-                      ),
-                      const SizedBox(width: 10),
-                      Expanded(
-                        child: Text('Appearance', style: AtgText.h3),
-                      ),
-                      Text(
-                        session.isDarkMode ? 'Dark mode on' : 'Light mode',
-                        style: AtgText.small,
-                      ),
-                      const SizedBox(width: 4),
                       Icon(
                         Icons.chevron_right_rounded,
                         color: AtgColors.muted,
@@ -888,3 +851,4 @@ class _ToolCard extends StatelessWidget {
     );
   }
 }
+
