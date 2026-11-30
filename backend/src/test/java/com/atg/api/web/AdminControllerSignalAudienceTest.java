@@ -3,6 +3,7 @@ package com.atg.api.web;
 import com.atg.api.model.Signal;
 import com.atg.api.realtime.RealtimeHub;
 import com.atg.api.repo.*;
+import com.atg.api.service.PushService;
 import com.atg.api.service.WalletService;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -13,11 +14,14 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 
 class AdminControllerSignalAudienceTest {
 
     private final SignalRepository signals = mock(SignalRepository.class);
+    private final PushService push = mock(PushService.class);
     private AdminController controller;
 
     @BeforeEach
@@ -41,24 +45,27 @@ class AdminControllerSignalAudienceTest {
                 mock(LessonRepository.class),
                 mock(RealtimeHub.class),
                 mock(com.atg.api.config.JwtService.class),
-                mock(PasswordEncoder.class));
+                mock(PasswordEncoder.class),
+                push);
     }
 
     @Test
-    void publishesOnlyWithAnExplicitSupportedAudience() {
+    void publishesSignalAndDispatchesPushForSupportedAudience() {
         Signal signal = controller.createSignal(signalRequest("deriv vip"));
 
         assertThat(signal.getRoomLabel()).isEqualTo("DERIV VIP");
+        verify(push).notifyNewSignal(signal);
     }
 
     @Test
-    void rejectsUnclassifiedOrArbitrarySignalAudiences() {
+    void rejectsUnclassifiedOrArbitrarySignalAudiencesWithoutSendingPush() {
         assertThatThrownBy(() -> controller.createSignal(signalRequest(null)))
                 .isInstanceOf(ResponseStatusException.class)
                 .hasMessageContaining("Choose OPEN FLOOR, Deriv VIP, or Weltrade VIP");
         assertThatThrownBy(() -> controller.createSignal(signalRequest("VIP room")))
                 .isInstanceOf(ResponseStatusException.class)
                 .hasMessageContaining("Choose OPEN FLOOR, Deriv VIP, or Weltrade VIP");
+        verifyNoInteractions(push);
     }
 
     private static Dtos.SignalReq signalRequest(String audience) {

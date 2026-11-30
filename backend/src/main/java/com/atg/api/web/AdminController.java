@@ -4,6 +4,7 @@ import com.atg.api.config.JwtService;
 import com.atg.api.model.*;
 import com.atg.api.realtime.RealtimeHub;
 import com.atg.api.repo.*;
+import com.atg.api.service.PushService;
 import com.atg.api.service.WalletService;
 import jakarta.validation.Valid;
 import org.springframework.http.HttpStatus;
@@ -38,6 +39,7 @@ public class AdminController extends BaseController {
     private final RealtimeHub realtime;
     private final JwtService jwt;
     private final PasswordEncoder encoder;
+    private final PushService push;
 
     public AdminController(UserRepository users, WalletService wallet,
                            WalletTransactionRepository transactions, DepositRequestRepository deposits,
@@ -45,7 +47,8 @@ public class AdminController extends BaseController {
                            SignalRepository signals, RoomRepository rooms,
                            RoomMessageRepository roomMessages,
                            CourseRepository courses, LessonRepository lessons,
-                           RealtimeHub realtime, JwtService jwt, PasswordEncoder encoder) {
+                           RealtimeHub realtime, JwtService jwt, PasswordEncoder encoder,
+                           PushService push) {
         super(users);
         this.wallet = wallet;
         this.transactions = transactions;
@@ -60,6 +63,7 @@ public class AdminController extends BaseController {
         this.realtime = realtime;
         this.jwt = jwt;
         this.encoder = encoder;
+        this.push = push;
     }
 
     @PutMapping("/account")
@@ -196,6 +200,7 @@ public class AdminController extends BaseController {
         Signal saved = signals.save(s);
         realtime.publish(RealtimeHub.SIGNALS, Map.of("signalId", saved.getId(), "kind", "created"));
         realtime.publish(RealtimeHub.HOME, Map.of("kind", "signals"));
+        push.notifyNewSignal(saved);
         return saved;
     }
 
