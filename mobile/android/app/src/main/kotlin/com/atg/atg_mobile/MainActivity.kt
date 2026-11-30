@@ -28,7 +28,7 @@ class MainActivity : FlutterActivity() {
                 val body = call.argument<String>("body") ?: "A new signal is available."
                 val manager = getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
                 val notification = NotificationCompat.Builder(this, channelId)
-                    .setSmallIcon(applicationInfo.icon)
+                    .setSmallIcon(R.drawable.ic_notification)
                     .setContentTitle(title)
                     .setContentText(body)
                     .setStyle(NotificationCompat.BigTextStyle().bigText(body))

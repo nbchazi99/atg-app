@@ -90,7 +90,6 @@ class PushService {
   }
 
   Future<void> _register(String token) async {
-    debugPrint('ATG FCM token: $token');
     if (!_session.isLoggedIn) return;
     try {
       await _api.registerPushToken(token);
