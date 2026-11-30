@@ -2,12 +2,16 @@ import 'dart:async';
 
 import 'package:firebase_messaging/firebase_messaging.dart';
 import 'package:flutter/foundation.dart';
+import 'package:flutter/services.dart';
 
 import 'api.dart';
 import 'session.dart';
 
 class PushService {
   PushService._(this._session, this._api);
+
+  static const MethodChannel _notificationChannel =
+      MethodChannel('com.atg.atg_mobile/notifications');
 
   final Session _session;
   final Api _api;
@@ -29,8 +33,11 @@ class PushService {
 
     await _messageSub?.cancel();
     _messageSub = FirebaseMessaging.onMessage.listen((message) {
-      debugPrint(
-        'ATG push received: ${message.notification?.title ?? '(data)'}',
+      final notification = message.notification;
+      if (notification == null) return;
+      _showForegroundNotification(
+        notification.title ?? 'New trading signal',
+        notification.body ?? 'A new signal is available.',
       );
     });
 
@@ -44,6 +51,19 @@ class PushService {
       }
     } catch (error) {
       debugPrint('ATG push token lookup failed: $error');
+    }
+  }
+
+  Future<void> _showForegroundNotification(String title, String body) async {
+    try {
+      await _notificationChannel.invokeMethod<void>(
+        'showSignalNotification',
+        {'title': title, 'body': body},
+      );
+    } on PlatformException catch (error) {
+      debugPrint('ATG foreground notification failed: ${error.message}');
+    } on MissingPluginException catch (error) {
+      debugPrint('ATG foreground notification unavailable: $error');
     }
   }
 
