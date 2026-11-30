@@ -15,6 +15,9 @@ public interface ApiService {
     @POST("api/auth/register")
     Call<Models.AuthRes> register(@Body Models.RegisterReq body);
 
+    @POST("api/push/register")
+    Call<Map<String, Object>> registerPushToken(@Body Map<String, String> body);
+
     @GET("api/me")
     Call<Models.User> me();
 

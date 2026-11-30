@@ -1,10 +1,13 @@
 package com.atg.api.service;
 
 import com.atg.api.model.PushToken;
+import com.atg.api.model.Room;
+import com.atg.api.model.RoomMessage;
 import com.atg.api.model.Signal;
 import com.atg.api.model.User;
 import com.atg.api.repo.PushTokenRepository;
 import com.atg.api.repo.UserRepository;
+import com.atg.api.web.MembershipAccess;
 import com.google.firebase.FirebaseApp;
 import com.google.firebase.messaging.AndroidConfig;
 import com.google.firebase.messaging.AndroidNotification;
@@ -18,6 +21,7 @@ import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Service;
 
 import java.util.List;
+import java.util.Objects;
 
 @Service
 public class PushService {
@@ -26,6 +30,7 @@ public class PushService {
     private static final String OPEN_FLOOR = "OPEN FLOOR";
     private static final String DERIV_VIP = "DERIV VIP";
     private static final String WELTRADE_VIP = "WELTRADE VIP";
+    private static final String CHAT_CHANNEL_ID = "chat_messages_v1";
 
     private final PushTokenRepository tokens;
     private final UserRepository users;
@@ -55,12 +60,43 @@ public class PushService {
                     ? signal.getTitle() : signal.getSymbol();
             String title = "New trading signal";
             String body = symbol + " · " + signal.getSide().name() + " · " + signal.getRoomLabel();
-            int sent = sendToTokens(recipientTokens, title, body);
+            int sent = sendToTokens(recipientTokens, title, body, "signal_alerts_v1");
             log.info("Signal push dispatch completed: signalId={}, recipients={}, sent={}",
                     signal.getId(), recipientTokens.size(), sent);
         } catch (RuntimeException error) {
             // Signal creation is authoritative; push delivery must not fail the publish request.
             log.warn("Could not dispatch push for signal {}", signal.getId(), error);
+        }
+    }
+
+    /** Send a sound-enabled chat alert only to other users allowed to access this room. */
+    public void notifyNewRoomMessage(Room room, User author, RoomMessage message) {
+        try {
+            List<String> recipientTokens = users.findAll().stream()
+                    .filter(user -> !Objects.equals(user.getId(), author.getId()))
+                    .filter(user -> MembershipAccess.canAccess(
+                            user, MembershipAccess.requiredForRoom(room)))
+                    .flatMap(user -> tokens.findByUserId(user.getId()).stream())
+                    .map(PushToken::getToken)
+                    .filter(token -> token != null && !token.isBlank())
+                    .distinct()
+                    .toList();
+
+            String roomName = room.getName() == null || room.getName().isBlank()
+                    ? "chat room" : room.getName();
+            String authorName = author.getName() == null || author.getName().isBlank()
+                    ? "Someone" : author.getName();
+            String body = message.getText() == null || message.getText().isBlank()
+                    ? "Sent an attachment" : message.getText().trim();
+            if (body.length() > 180) body = body.substring(0, 177) + "…";
+
+            int sent = sendToTokens(recipientTokens, "New message in " + roomName,
+                    authorName + ": " + body, CHAT_CHANNEL_ID);
+            log.info("Chat push dispatch completed: roomId={}, messageId={}, recipients={}, sent={}",
+                    room.getId(), message.getId(), recipientTokens.size(), sent);
+        } catch (RuntimeException error) {
+            // A push failure must never roll back an already-saved chat message.
+            log.warn("Could not dispatch chat push for room {}", room.getId(), error);
         }
     }
 
@@ -76,6 +112,10 @@ public class PushService {
     }
 
     public int sendToTokens(List<String> tokenList, String title, String body) {
+        return sendToTokens(tokenList, title, body, "signal_alerts_v1");
+    }
+
+    private int sendToTokens(List<String> tokenList, String title, String body, String channelId) {
         if (!isEnabled() || tokenList.isEmpty()) return 0;
         int sent = 0;
         for (String token : tokenList) {
@@ -89,7 +129,7 @@ public class PushService {
                         .setAndroidConfig(AndroidConfig.builder()
                                 .setPriority(AndroidConfig.Priority.HIGH)
                                 .setNotification(AndroidNotification.builder()
-                                        .setChannelId("signal_alerts_v1")
+                                        .setChannelId(channelId)
                                         .setSound("default")
                                         .build())
                                 .build())

@@ -3,7 +3,9 @@ package com.atg.api.web;
 import com.atg.api.model.*;
 import com.atg.api.realtime.RealtimeHub;
 import com.atg.api.repo.*;
+import com.atg.api.service.PushService;
 import jakarta.validation.Valid;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.HttpStatus;
 import org.springframework.web.bind.annotation.*;
 import org.springframework.web.server.ResponseStatusException;
@@ -26,15 +28,25 @@ public class RoomController extends BaseController {
     private final RoomMessageRepository messages;
     private final RoomPostRepository posts;
     private final RealtimeHub realtime;
+    private final PushService push;
 
+    // Kept for the existing controller unit tests and non-Spring callers.
     public RoomController(UserRepository users, RoomRepository rooms,
                           RoomMessageRepository messages, RoomPostRepository posts,
                           RealtimeHub realtime) {
+        this(users, rooms, messages, posts, realtime, null);
+    }
+
+    @Autowired
+    public RoomController(UserRepository users, RoomRepository rooms,
+                          RoomMessageRepository messages, RoomPostRepository posts,
+                          RealtimeHub realtime, PushService push) {
         super(users);
         this.rooms = rooms;
         this.messages = messages;
         this.posts = posts;
         this.realtime = realtime;
+        this.push = push;
     }
 
     @GetMapping
@@ -233,6 +245,7 @@ public class RoomController extends BaseController {
         }
         realtime.publish(RealtimeHub.ROOMS, Map.of("roomId", roomId, "kind", "message"));
         realtime.publish(RealtimeHub.roomScope(roomId), Map.of("roomId", roomId, "kind", "message"));
+        if (push != null) push.notifyNewRoomMessage(room, user, m);
         return m;
     }
 
@@ -253,5 +266,4 @@ public class RoomController extends BaseController {
         rooms.findById(post.getRoomId()).ifPresent(room -> m.put("roomName", room.getName()));
         return m;
     }
-
 }
