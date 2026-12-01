@@ -2,11 +2,11 @@ package com.atg.api.service;
 
 import java.io.IOException;
 import java.net.URI;
-import java.net.URISyntaxException;
 import java.nio.file.AtomicMoveNotSupportedException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.StandardCopyOption;
+import java.util.Locale;
 import java.util.Set;
 import java.util.UUID;
 
@@ -57,18 +57,25 @@ public class VpsFileStorage {
         try {
             URI uri = URI.create(value);
             URI base = URI.create(baseUrl);
-            if (!List.of("http", "https").contains(String.valueOf(uri.getScheme()).toLowerCase())
-                    || uri.getRawQuery() != null || uri.getRawFragment() != null
+            String scheme = uri.getScheme();
+            if (scheme == null
+                    || (!scheme.equalsIgnoreCase("http") && !scheme.equalsIgnoreCase("https"))
+                    || uri.getRawQuery() != null
+                    || uri.getRawFragment() != null
                     || uri.getHost() == null
-                    || !uri.getScheme().equalsIgnoreCase(base.getScheme())
+                    || base.getScheme() == null
+                    || !scheme.equalsIgnoreCase(base.getScheme())
                     || !uri.getHost().equalsIgnoreCase(base.getHost())
                     || uri.getPort() != base.getPort()) {
                 return false;
             }
-            String prefix = base.getRawPath() == null
-                    ? "/uploads/support-attachments/"
-                    : base.getRawPath().replaceAll("/+", "") + "/uploads/support-attachments/";
-            prefix = prefix.startsWith("/") ? prefix : "/" + prefix;
+
+            String basePath = base.getRawPath() == null
+                    ? ""
+                    : base.getRawPath().replaceAll("/+$", "");
+            String prefix = (basePath.isEmpty() ? "" : basePath)
+                    + "/uploads/support-attachments/";
+            if (!prefix.startsWith("/")) prefix = "/" + prefix;
             return uri.getRawPath() != null
                     && uri.getRawPath().startsWith(prefix)
                     && uri.getRawPath().length() > prefix.length();
