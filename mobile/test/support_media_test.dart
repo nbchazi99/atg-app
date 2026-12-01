@@ -1,6 +1,7 @@
 import 'dart:convert';
 import 'dart:typed_data';
 
+import 'package:cross_file/cross_file.dart';
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -8,7 +9,7 @@ import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
-import 'package:atg_mobile/models.dart';
+import 'package:atg_mobile/api.dart';
 import 'package:atg_mobile/session.dart';
 import 'package:atg_mobile/support_media.dart';
 
@@ -31,7 +32,11 @@ void main() {
     await expectLater(
       media.uploadTicketAttachment(
         42,
-        PlatformFile(name: 'payload.exe', size: 12, bytes: Uint8List(12)),
+        _TestPlatformFile(
+          name: 'payload.exe', 
+          size: 12, 
+          bytes: Uint8List(12),
+          ),
       ),
       throwsA(
         isA<ApiException>().having(
@@ -56,7 +61,10 @@ void main() {
     await expectLater(
       media.uploadTicketAttachment(
         42,
-        PlatformFile(name: 'empty.pdf', size: 0, bytes: Uint8List(0)),
+        _TestPlatformFile(
+          name: 'empty.pdf', 
+          size: 0, 
+          bytes: Uint8List(0)),
       ),
       throwsA(
         isA<ApiException>().having(
@@ -81,7 +89,9 @@ void main() {
     await expectLater(
       media.uploadTicketAttachment(
         42,
-        PlatformFile(name: 'large.pdf', size: 80 * 1024 * 1024 + 1),
+        _TestPlatformFile(
+          name: 'large.pdf', 
+          size: 80 * 1024 * 1024 + 1),
       ),
       throwsA(
         isA<ApiException>().having(
@@ -105,7 +115,7 @@ void main() {
 
     final url = await media.uploadTicketAttachment(
       42,
-      PlatformFile(
+      _TestPlatformFile(
         name: 'doc.pdf',
         size: 4,
         bytes: Uint8List.fromList([1, 2, 3, 4]),
@@ -156,7 +166,10 @@ void main() {
           'status': 'OPEN',
           'messageCount': 2,
         },
-        'userMessage': _supportMessageJson(text: 'Question'),
+        'userMessage': _supportMessageJson(
+           text: 'Question',
+           attachmentUrls: ['https://files.test/chart.png'],
+        ),
         'assistantMessage': _supportMessageJson(
           id: 2,
           authorName: 'ATG AI',
@@ -246,3 +259,36 @@ Map<String, Object?> _supportMessageJson({
   'internalNote': internalNote,
   'attachmentUrls': attachmentUrls,
 };
+base class _TestPlatformFile extends PlatformFile {
+  _TestPlatformFile({
+    required this.name,
+    required this.size,
+    Uint8List? bytes,
+  }) : _bytes = bytes ?? Uint8List(0);
+
+  @override
+  final String name;
+
+  final int size;
+  final Uint8List _bytes;
+
+  @override
+  Uri get uri => Uri.dataFromBytes(_bytes);
+
+  @override
+  XFile get xFile => XFile.fromData(_bytes, name: name);
+
+  @override
+  int? lengthSync() => size;
+
+  @override
+  Future<int?> length() async => size;
+
+  @override
+  Future<Uint8List> readAsBytes() async => _bytes;
+
+  @override
+  Stream<Uint8List> readAsByteStream() async* {
+    yield _bytes;
+  }
+}

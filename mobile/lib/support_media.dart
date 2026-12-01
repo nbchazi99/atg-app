@@ -7,10 +7,12 @@ import 'package:flutter/material.dart';
 import 'package:http/http.dart' as http;
 import 'package:http_parser/http_parser.dart';
 import 'package:url_launcher/url_launcher.dart';
-
 import 'course_asset_upload_stub.dart'
     if (dart.library.html) 'course_asset_upload_web.dart'
     as browser_upload;
+import 'api.dart';
+import 'app_state.dart';
+import 'widgets.dart';
 import 'format.dart';
 import 'models.dart';
 import 'session.dart';

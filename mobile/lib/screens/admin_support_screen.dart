@@ -321,13 +321,13 @@ class _AdminSupportTicketScreenState extends State<AdminSupportTicketScreen> {
       showToast(context, 'A message can include up to five attachments.');
       return;
     }
-    final result = await FilePicker.platform.pickFiles(withData: kIsWeb);
-    if (result == null || result.files.isEmpty || !mounted) return;
+    final result = await FilePicker.pickFiles();
+    if (result.isEmpty || !mounted) return;
     setState(() => _uploading = true);
     try {
       final url = await _media.uploadAdminTicketAttachment(
         widget.ticket.id,
-        result.files.single,
+        result.single,
       );
       if (mounted) setState(() => _attachments.add(url));
     } on ApiException catch (error) {
