@@ -32,7 +32,7 @@ public class VpsFileStorage {
             @Value("${app.upload.dir:./uploads}") String uploadDir,
             @Value("${app.base-url:http://localhost:8080}") String baseUrl) {
         this.root = Path.of(uploadDir).toAbsolutePath().normalize();
-        this.baseUrl = baseUrl == null ? "" : baseUrl.trim().replaceAll("/+", "");
+        this.baseUrl = baseUrl == null ? "" : baseUrl.trim().replaceAll("/+$", "");
     }
 
     public String store(MultipartFile file, String extension, String contentType) {
