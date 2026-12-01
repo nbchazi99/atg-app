@@ -1,6 +1,14 @@
 package com.atg.api.service;
 
+import java.io.IOException;
+import java.net.URI;
+import java.net.URISyntaxException;
+import java.nio.file.AtomicMoveNotSupportedException;
+import java.nio.file.Files;
+import java.nio.file.Path;
 import java.nio.file.StandardCopyOption;
+import java.util.Set;
+import java.util.UUID;
 
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -9,13 +17,6 @@ import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.web.multipart.MultipartFile;
 import org.springframework.web.server.ResponseStatusException;
-
-import java.io.IOException;
-import java.nio.file.AtomicMoveNotSupportedException;
-import java.nio.file.Files;
-import java.nio.file.Path;
-import java.util.Set;
-import java.util.UUID;
 
 /** Stores uploads on the API server's persistent VPS filesystem. */
 @Service
@@ -32,7 +33,7 @@ public class VpsFileStorage {
             @Value("${app.upload.dir:./uploads}") String uploadDir,
             @Value("${app.base-url:http://localhost:8080}") String baseUrl) {
         this.root = Path.of(uploadDir).toAbsolutePath().normalize();
-        this.baseUrl = baseUrl == null ? "" : baseUrl.replaceAll("/+$", "");
+        this.baseUrl = baseUrl == null ? "" : baseUrl.trim().replaceAll("/+", "");
     }
 
     public String store(MultipartFile file, String extension, String contentType) {
@@ -49,6 +50,31 @@ public class VpsFileStorage {
 
     public String storeUpload(MultipartFile file, String extension) {
         return storeInFolder(file, "", extension);
+    }
+
+    public boolean isValidSupportAttachmentUrl(String value) {
+        if (value == null || value.isBlank() || value.length() > 2048) return false;
+        try {
+            URI uri = URI.create(value);
+            URI base = URI.create(baseUrl);
+            if (!List.of("http", "https").contains(String.valueOf(uri.getScheme()).toLowerCase())
+                    || uri.getRawQuery() != null || uri.getRawFragment() != null
+                    || uri.getHost() == null
+                    || !uri.getScheme().equalsIgnoreCase(base.getScheme())
+                    || !uri.getHost().equalsIgnoreCase(base.getHost())
+                    || uri.getPort() != base.getPort()) {
+                return false;
+            }
+            String prefix = base.getRawPath() == null
+                    ? "/uploads/support-attachments/"
+                    : base.getRawPath().replaceAll("/+", "") + "/uploads/support-attachments/";
+            prefix = prefix.startsWith("/") ? prefix : "/" + prefix;
+            return uri.getRawPath() != null
+                    && uri.getRawPath().startsWith(prefix)
+                    && uri.getRawPath().length() > prefix.length();
+        } catch (IllegalArgumentException | NullPointerException error) {
+            return false;
+        }
     }
 
     private String storeInFolder(MultipartFile file, String folder, String extension) {
@@ -76,7 +102,6 @@ public class VpsFileStorage {
             try {
                 Files.move(temporaryFile, destination, StandardCopyOption.ATOMIC_MOVE);
             } catch (AtomicMoveNotSupportedException ignored) {
-                // The temporary file is in the destination directory, so the fallback stays on one filesystem.
                 Files.move(temporaryFile, destination);
             }
         } catch (IOException error) {
@@ -94,6 +119,11 @@ public class VpsFileStorage {
         }
 
         String relative = folder.isEmpty() ? filename : folder + "/" + filename;
-        return baseUrl + "/uploads/" + relative;
+        String generatedUrl = baseUrl + "/uploads/" + relative;
+        if ("support-attachments".equals(folder) && !isValidSupportAttachmentUrl(generatedUrl)) {
+            throw new ResponseStatusException(HttpStatus.INTERNAL_SERVER_ERROR,
+                    "Generated support attachment URL is invalid");
+        }
+        return generatedUrl;
     }
 }
