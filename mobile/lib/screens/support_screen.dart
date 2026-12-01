@@ -1,4 +1,5 @@
 import 'package:file_picker/file_picker.dart';
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 
 import '../api.dart';
@@ -44,14 +45,19 @@ class _SupportScreenState extends State<SupportScreen> {
 
   Future<void> _load() async {
     try {
-      final results = await Future.wait([api.supportConversations(), api.supportTickets()]);
+      final results = await Future.wait([
+        api.supportConversations(),
+        api.supportTickets(),
+      ]);
       if (!mounted) return;
       setState(() {
         _conversations = results[0] as List<SupportConversation>;
         _tickets = results[1] as List<SupportTicket>;
         _loading = false;
       });
-      if (_activeConversation != null) await _openConversation(_activeConversation!);
+      if (_activeConversation != null) {
+        await _openConversation(_activeConversation!);
+      }
     } on ApiException catch (error) {
       if (!mounted) return;
       setState(() => _loading = false);
@@ -122,7 +128,8 @@ class _SupportScreenState extends State<SupportScreen> {
   Future<void> _send() async {
     final conversation = _activeConversation;
     final text = _message.text.trim();
-    if (_sending || _uploading || conversation == null || text.isEmpty) return;
+    if (_sending || _uploading || conversation == null ||
+        (text.isEmpty && _attachments.isEmpty)) return;
     final attachments = List<String>.of(_attachments);
     setState(() => _sending = true);
     try {
@@ -139,11 +146,16 @@ class _SupportScreenState extends State<SupportScreen> {
         _messages = [..._messages, result.userMessage, result.assistantMessage];
         _sending = false;
       });
-      if (result.ticket != null) setState(() => _tickets = [result.ticket!, ..._tickets]);
+      if (result.ticket != null) {
+        setState(() => _tickets = [result.ticket!, ..._tickets]);
+      }
       if (result.needsHuman) {
-        showToast(context, result.ticket == null
-            ? 'The support team can help. File a ticket to continue.'
-            : 'A support ticket was opened for the team.');
+        showToast(
+          context,
+          result.ticket == null
+              ? 'The support team can help. File a ticket to continue.'
+              : 'A support ticket was opened for the team.',
+        );
       }
     } on ApiException catch (error) {
       if (!mounted) return;
@@ -173,19 +185,23 @@ class _SupportScreenState extends State<SupportScreen> {
       builder: (_) => _SupportTicketForm(conversation: conversation!),
     );
     if (!mounted || created == null) return;
-    setState(() => _tickets = [created, ..._tickets.where((t) => t.id != created.id)]);
+    setState(() {
+      _tickets = [created, ..._tickets.where((ticket) => ticket.id != created.id)];
+    });
     showToast(context, 'Ticket ${created.ticketNumber} filed');
     await _load();
   }
 
   @override
-  Widget build(BuildContext context) => Scaffold(
-        backgroundColor: Theme.of(context).scaffoldBackgroundColor,
-        body: SafeArea(
-          bottom: false,
-          child: PageBody(
-            maxWidth: 900,
-            child: Column(children: [
+  Widget build(BuildContext context) {
+    return Scaffold(
+      backgroundColor: Theme.of(context).scaffoldBackgroundColor,
+      body: SafeArea(
+        bottom: false,
+        child: PageBody(
+          maxWidth: 900,
+          child: Column(
+            children: [
               DetailHeader(
                 title: 'Help & Support',
                 trailing: IconButton(
@@ -196,81 +212,113 @@ class _SupportScreenState extends State<SupportScreen> {
               ),
               Padding(
                 padding: const EdgeInsets.fromLTRB(16, 0, 16, 12),
-                child: Row(children: [
-                  Expanded(child: AtgChip(label: 'Chat', selected: _tab == 0, onTap: () => setState(() => _tab = 0))),
-                  const SizedBox(width: 8),
-                  Expanded(child: AtgChip(label: 'My tickets (${_tickets.length})', selected: _tab == 1, onTap: () => setState(() => _tab = 1))),
-                ]),
+                child: Row(
+                  children: [
+                    Expanded(child: AtgChip(label: 'Chat', selected: _tab == 0, onTap: () => setState(() => _tab = 0))),
+                    const SizedBox(width: 8),
+                    Expanded(child: AtgChip(label: 'My tickets (${_tickets.length})', selected: _tab == 1, onTap: () => setState(() => _tab = 1))),
+                  ],
+                ),
               ),
-              Expanded(child: _loading ? const LoadingBlock() : (_tab == 0 ? _chatView() : _ticketList())),
-            ]),
+              Expanded(
+                child: _loading
+                    ? const LoadingBlock()
+                    : _tab == 0
+                    ? _chatView()
+                    : _ticketList(),
+              ),
+            ],
           ),
         ),
-      );
+      ),
+    );
+  }
 
   Widget _chatView() {
     final conversation = _activeConversation;
     if (conversation == null) {
       if (_conversations.isEmpty) {
-        return ListView(padding: const EdgeInsets.all(16), children: [
-          const EmptyState(title: 'How can we help?', message: 'Start a conversation with ATG AI, or file a ticket for the support team.', icon: Icons.support_agent_rounded),
-          const SizedBox(height: 14),
-          FilledButton.icon(onPressed: _newConversation, icon: const Icon(Icons.chat_bubble_outline), label: const Text('Start a conversation')),
-          const SizedBox(height: 8),
-          OutlinedButton.icon(onPressed: _fileTicket, icon: const Icon(Icons.confirmation_number_outlined), label: const Text('File a support ticket')),
-        ]);
+        return ListView(
+          padding: const EdgeInsets.all(16),
+          children: [
+            const EmptyState(title: 'How can we help?', message: 'Start a conversation with ATG AI, or file a ticket for the support team.', icon: Icons.support_agent_rounded),
+            const SizedBox(height: 14),
+            FilledButton.icon(onPressed: _newConversation, icon: const Icon(Icons.chat_bubble_outline), label: const Text('Start a conversation')),
+            const SizedBox(height: 8),
+            OutlinedButton.icon(onPressed: _fileTicket, icon: const Icon(Icons.confirmation_number_outlined), label: const Text('File a support ticket')),
+          ],
+        );
       }
-      return ListView(padding: const EdgeInsets.fromLTRB(16, 4, 16, 24), children: [
-        FilledButton.icon(onPressed: _newConversation, icon: const Icon(Icons.add_comment_outlined), label: const Text('New conversation')),
-        const Padding(padding: EdgeInsets.fromLTRB(2, 20, 2, 8), child: SectionLabel('RECENT CONVERSATIONS')),
-        for (final item in _conversations)
-          Padding(padding: const EdgeInsets.only(bottom: 8), child: SurfaceCard(
-            padding: const EdgeInsets.all(14), onTap: () => _openConversation(item),
-            child: Row(children: [
-              Icon(Icons.chat_outlined, color: AtgColors.gold), const SizedBox(width: 10),
-              Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                Text(item.topic.isEmpty ? 'New conversation' : item.topic, maxLines: 1, overflow: TextOverflow.ellipsis, style: AtgText.h3),
-                const SizedBox(height: 3), Text(item.status.replaceAll('_', ' '), style: AtgText.small),
-              ])), const Icon(Icons.chevron_right_rounded),
-            ]),
-          )),
-      ]);
+      return ListView(
+        padding: const EdgeInsets.fromLTRB(16, 4, 16, 24),
+        children: [
+          FilledButton.icon(onPressed: _newConversation, icon: const Icon(Icons.add_comment_outlined), label: const Text('New conversation')),
+          const Padding(padding: EdgeInsets.fromLTRB(2, 20, 2, 8), child: SectionLabel('RECENT CONVERSATIONS')),
+          for (final item in _conversations)
+            Padding(
+              padding: const EdgeInsets.only(bottom: 8),
+              child: SurfaceCard(
+                padding: const EdgeInsets.all(14),
+                onTap: () => _openConversation(item),
+                child: Row(children: [
+                  Icon(Icons.chat_outlined, color: AtgColors.gold),
+                  const SizedBox(width: 10),
+                  Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                    Text(item.topic.isEmpty ? 'New conversation' : item.topic, maxLines: 1, overflow: TextOverflow.ellipsis, style: AtgText.h3),
+                    const SizedBox(height: 3),
+                    Text(item.status.replaceAll('_', ' '), style: AtgText.small),
+                  ])),
+                  const Icon(Icons.chevron_right_rounded),
+                ]),
+              ),
+            ),
+        ],
+      );
     }
 
-    return Column(children: [
-      Padding(padding: const EdgeInsets.fromLTRB(16, 0, 16, 8), child: Row(children: [
-        IconButton(tooltip: 'All conversations', onPressed: () => setState(() { _activeConversation = null; _attachments.clear(); }), icon: const Icon(Icons.arrow_back_rounded)),
-        Expanded(child: Text(conversation.topic.isEmpty ? 'ATG AI Help Desk' : conversation.topic, maxLines: 1, overflow: TextOverflow.ellipsis, style: AtgText.h3)),
-        TextButton.icon(onPressed: _fileTicket, icon: const Icon(Icons.confirmation_number_outlined, size: 18), label: const Text('Ticket')),
-      ])),
-      Expanded(child: _messages.isEmpty
-          ? const Center(child: Text('Ask about ATG or any general question. Account-specific issues may need the support team.', textAlign: TextAlign.center, style: AtgText.bodySmall))
-          : ListView.builder(padding: const EdgeInsets.fromLTRB(16, 8, 16, 16), itemCount: _messages.length, itemBuilder: (context, index) => _messageBubble(_messages[index]))),
-      if (_attachments.isNotEmpty)
-        Padding(padding: const EdgeInsets.fromLTRB(12, 0, 12, 6), child: Row(children: [
-          Expanded(child: SupportAttachmentList(urls: List<String>.of(_attachments))),
-          IconButton(tooltip: 'Remove attachments', onPressed: _sending || _uploading ? null : () => setState(_attachments.clear), icon: const Icon(Icons.close)),
-        ])),
-      SafeArea(top: false, child: Padding(
-        padding: const EdgeInsets.fromLTRB(8, 8, 12, 12),
-        child: Row(crossAxisAlignment: CrossAxisAlignment.end, children: [
-          IconButton(tooltip: 'Attach a file', onPressed: _sending || _uploading ? null : _pickConversationAttachment,
-            icon: _uploading ? const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2)) : const Icon(Icons.attach_file_rounded)),
-          Expanded(child: TextField(controller: _message, minLines: 1, maxLines: 5, textCapitalization: TextCapitalization.sentences,
-            decoration: const InputDecoration(hintText: 'Type your question…', border: OutlineInputBorder()), onSubmitted: (_) => _send())),
-          const SizedBox(width: 8),
-          IconButton.filled(onPressed: _sending || _uploading ? null : _send,
-            icon: _sending ? const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2)) : const Icon(Icons.send_rounded)),
-        ]),
-      )),
-    ]);
+    return Column(
+      children: [
+        Padding(
+          padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
+          child: Row(children: [
+            IconButton(tooltip: 'All conversations', onPressed: () => setState(() { _activeConversation = null; _attachments.clear(); }), icon: const Icon(Icons.arrow_back_rounded)),
+            Expanded(child: Text(conversation.topic.isEmpty ? 'ATG AI Help Desk' : conversation.topic, maxLines: 1, overflow: TextOverflow.ellipsis, style: AtgText.h3)),
+            TextButton.icon(onPressed: _fileTicket, icon: const Icon(Icons.confirmation_number_outlined, size: 18), label: const Text('Ticket')),
+          ]),
+        ),
+        Expanded(
+          child: _messages.isEmpty
+              ? const Center(child: Text('Ask about ATG or any general question. Account-specific issues may need the support team.', textAlign: TextAlign.center, style: AtgText.bodySmall))
+              : ListView.builder(padding: const EdgeInsets.fromLTRB(16, 8, 16, 16), itemCount: _messages.length, itemBuilder: (context, index) => _messageBubble(_messages[index])),
+        ),
+        if (_attachments.isNotEmpty)
+          Padding(
+            padding: const EdgeInsets.fromLTRB(12, 0, 12, 6),
+            child: Row(children: [
+              Expanded(child: SupportAttachmentList(urls: List<String>.of(_attachments))),
+              IconButton(tooltip: 'Remove attachments', onPressed: _sending || _uploading ? null : () => setState(_attachments.clear), icon: const Icon(Icons.close)),
+            ]),
+          ),
+        SafeArea(
+          top: false,
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(8, 8, 12, 12),
+            child: Row(crossAxisAlignment: CrossAxisAlignment.end, children: [
+              IconButton(tooltip: 'Attach a file', onPressed: _sending || _uploading ? null : _pickConversationAttachment, icon: _uploading ? const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2)) : const Icon(Icons.attach_file_rounded)),
+              Expanded(child: TextField(controller: _message, minLines: 1, maxLines: 5, textCapitalization: TextCapitalization.sentences, decoration: const InputDecoration(hintText: 'Type your question…', border: OutlineInputBorder()), onSubmitted: (_) => _send())),
+              const SizedBox(width: 8),
+              IconButton.filled(onPressed: _sending || _uploading ? null : _send, icon: _sending ? const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2)) : const Icon(Icons.send_rounded)),
+            ]),
+          ),
+        ),
+      ],
+    );
   }
 
   Widget _messageBubble(SupportMessage message) {
     final fromUser = message.authorType == 'USER';
     return Align(alignment: fromUser ? Alignment.centerRight : Alignment.centerLeft,
-      child: Container(constraints: const BoxConstraints(maxWidth: 620), margin: const EdgeInsets.only(bottom: 10),
-        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+      child: Container(constraints: const BoxConstraints(maxWidth: 620), margin: const EdgeInsets.only(bottom: 10), padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
         decoration: BoxDecoration(color: fromUser ? AtgColors.primarySoft : AtgColors.surface, border: Border.all(color: AtgColors.stroke), borderRadius: BorderRadius.circular(16)),
         child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
           if (!fromUser) Padding(padding: const EdgeInsets.only(bottom: 3), child: Text(message.authorName, style: AtgText.tiny)),
@@ -282,16 +330,26 @@ class _SupportScreenState extends State<SupportScreen> {
   }
 
   Widget _ticketList() {
-    if (_tickets.isEmpty) return ListView(padding: const EdgeInsets.all(16), children: [
-      const EmptyState(title: 'No support tickets', message: 'File a ticket and the ATG support team can follow up.', icon: Icons.confirmation_number_outlined),
-      const SizedBox(height: 14), OutlinedButton.icon(onPressed: _fileTicket, icon: const Icon(Icons.add), label: const Text('File a support ticket')),
-    ]);
+    if (_tickets.isEmpty) {
+      return ListView(padding: const EdgeInsets.all(16), children: [
+        const EmptyState(title: 'No support tickets', message: 'File a ticket and the ATG support team can follow up.', icon: Icons.confirmation_number_outlined),
+        const SizedBox(height: 14),
+        OutlinedButton.icon(onPressed: _fileTicket, icon: const Icon(Icons.add), label: const Text('File a support ticket')),
+      ]);
+    }
     return RefreshIndicator(onRefresh: _load, child: ListView(physics: const AlwaysScrollableScrollPhysics(), padding: const EdgeInsets.fromLTRB(16, 4, 16, 24), children: [
-      for (final ticket in _tickets) Padding(padding: const EdgeInsets.only(bottom: 8), child: SurfaceCard(padding: const EdgeInsets.all(14),
-        onTap: () async { await Navigator.of(context).push(MaterialPageRoute(builder: (_) => SupportTicketScreen(ticket: ticket))); if (mounted) await _load(); },
-        child: Row(children: [Icon(Icons.confirmation_number_outlined, color: AtgColors.gold), const SizedBox(width: 10),
-          Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [Text(ticket.subject, style: AtgText.h3), const SizedBox(height: 3), Text('${ticket.ticketNumber} · ${ticket.status.replaceAll('_', ' ')}', style: AtgText.small)])), const Icon(Icons.chevron_right_rounded)]),
-      )),
+      for (final ticket in _tickets)
+        Padding(padding: const EdgeInsets.only(bottom: 8), child: SurfaceCard(padding: const EdgeInsets.all(14),
+          onTap: () async { await Navigator.of(context).push(MaterialPageRoute(builder: (_) => SupportTicketScreen(ticket: ticket))); if (mounted) await _load(); },
+          child: Row(children: [
+            Icon(Icons.confirmation_number_outlined, color: AtgColors.gold), const SizedBox(width: 10),
+            Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              Text(ticket.subject, style: AtgText.h3), const SizedBox(height: 3),
+              Text('${ticket.ticketNumber} · ${ticket.status.replaceAll('_', ' ')}', style: AtgText.small),
+            ])),
+            const Icon(Icons.chevron_right_rounded),
+          ]),
+        )),
     ]));
   }
 }
@@ -317,13 +375,18 @@ class _SupportTicketScreenState extends State<SupportTicketScreen> {
   void dispose() { _reply.dispose(); super.dispose(); }
 
   Future<void> _load() async {
-    try { final detail = await api.supportTicket(widget.ticket.id); if (mounted) setState(() => _detail = detail); }
-    on ApiException catch (error) { if (mounted) showToast(context, error.message); }
+    try {
+      final detail = await api.supportTicket(widget.ticket.id);
+      if (mounted) setState(() => _detail = detail);
+    } on ApiException catch (error) {
+      if (mounted) showToast(context, error.message);
+    }
   }
 
   Future<void> _pickAttachment() async {
-    if (_busy || _uploading || _attachments.length >= 5) {
-      if (_attachments.length >= 5 && mounted) showToast(context, 'A message can include up to five attachments.');
+    if (_busy || _uploading) return;
+    if (_attachments.length >= 5) {
+      showToast(context, 'A message can include up to five attachments.');
       return;
     }
     final result = await FilePicker.platform.pickFiles(withData: kIsWeb);
@@ -332,13 +395,16 @@ class _SupportTicketScreenState extends State<SupportTicketScreen> {
     try {
       final url = await _media.uploadTicketAttachment(widget.ticket.id, result.files.single);
       if (mounted) setState(() => _attachments.add(url));
-    } on ApiException catch (error) { if (mounted) showToast(context, error.message); }
-    finally { if (mounted) setState(() => _uploading = false); }
+    } on ApiException catch (error) {
+      if (mounted) showToast(context, error.message);
+    } finally {
+      if (mounted) setState(() => _uploading = false);
+    }
   }
 
   Future<void> _sendReply() async {
     final text = _reply.text.trim();
-    if (_busy || _uploading || text.isEmpty) return;
+    if (_busy || _uploading || (text.isEmpty && _attachments.isEmpty)) return;
     setState(() => _busy = true);
     try {
       await _media.sendTicketMessage(widget.ticket.id, text, List<String>.of(_attachments));
@@ -347,12 +413,20 @@ class _SupportTicketScreenState extends State<SupportTicketScreen> {
       setState(() => _attachments.clear());
       await _load();
       if (mounted) setState(() => _busy = false);
-    } on ApiException catch (error) { if (!mounted) return; setState(() => _busy = false); showToast(context, error.message); }
+    } on ApiException catch (error) {
+      if (!mounted) return;
+      setState(() => _busy = false);
+      showToast(context, error.message);
+    }
   }
 
   Future<void> _resolve() async {
-    try { await api.resolveSupportTicket(widget.ticket.id); if (mounted) await _load(); }
-    on ApiException catch (error) { if (mounted) showToast(context, error.message); }
+    try {
+      await api.resolveSupportTicket(widget.ticket.id);
+      if (mounted) await _load();
+    } on ApiException catch (error) {
+      if (mounted) showToast(context, error.message);
+    }
   }
 
   @override
@@ -360,21 +434,33 @@ class _SupportTicketScreenState extends State<SupportTicketScreen> {
     final detail = _detail;
     final ticket = detail?.ticket ?? widget.ticket;
     final closed = ticket.status == 'RESOLVED' || ticket.status == 'CLOSED';
-    return Scaffold(backgroundColor: Theme.of(context).scaffoldBackgroundColor,
+    return Scaffold(
+      backgroundColor: Theme.of(context).scaffoldBackgroundColor,
       body: SafeArea(bottom: false, child: PageBody(maxWidth: 900, child: Column(children: [
         DetailHeader(title: ticket.ticketNumber, trailing: closed ? null : IconButton(tooltip: 'Mark resolved', onPressed: _resolve, icon: const Icon(Icons.check_circle_outline))),
         Expanded(child: detail == null ? const LoadingBlock() : ListView(padding: const EdgeInsets.fromLTRB(16, 4, 16, 20), children: [
-          SurfaceCard(padding: const EdgeInsets.all(14), child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [Text(ticket.subject, style: AtgText.h2), const SizedBox(height: 6), Text('${ticket.category} · ${ticket.status.replaceAll('_', ' ')}', style: AtgText.small), const SizedBox(height: 10), Text(ticket.description, style: AtgText.bodySmall)])),
-          const SizedBox(height: 14), for (final message in detail.messages) _messageBubble(message),
+          SurfaceCard(padding: const EdgeInsets.all(14), child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            Text(ticket.subject, style: AtgText.h2), const SizedBox(height: 6),
+            Text('${ticket.category} · ${ticket.status.replaceAll('_', ' ')}', style: AtgText.small),
+            const SizedBox(height: 10), Text(ticket.description, style: AtgText.bodySmall),
+          ])),
+          const SizedBox(height: 14),
+          for (final message in detail.messages) _messageBubble(message),
         ])),
-        if (!closed) SafeArea(top: false, child: Padding(padding: const EdgeInsets.fromLTRB(8, 8, 12, 12), child: Column(children: [
-          if (_attachments.isNotEmpty) Row(children: [Expanded(child: SupportAttachmentList(urls: List<String>.of(_attachments))), IconButton(tooltip: 'Remove attachments', onPressed: _busy || _uploading ? null : () => setState(_attachments.clear), icon: const Icon(Icons.close))]),
-          Row(children: [
-            IconButton(tooltip: 'Attach a file', onPressed: _busy || _uploading ? null : _pickAttachment, icon: _uploading ? const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2)) : const Icon(Icons.attach_file_rounded)),
-            Expanded(child: TextField(controller: _reply, minLines: 1, maxLines: 4, decoration: const InputDecoration(hintText: 'Reply to support…', border: OutlineInputBorder()))),
-            const SizedBox(width: 8), IconButton.filled(onPressed: _busy || _uploading ? null : _sendReply, icon: _busy ? const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2)) : const Icon(Icons.send_rounded)),
-          ]),
-        ]))),
+        if (!closed)
+          SafeArea(top: false, child: Padding(padding: const EdgeInsets.fromLTRB(8, 8, 12, 12), child: Column(children: [
+            if (_attachments.isNotEmpty)
+              Row(children: [
+                Expanded(child: SupportAttachmentList(urls: List<String>.of(_attachments))),
+                IconButton(tooltip: 'Remove attachments', onPressed: _busy || _uploading ? null : () => setState(_attachments.clear), icon: const Icon(Icons.close)),
+              ]),
+            Row(crossAxisAlignment: CrossAxisAlignment.end, children: [
+              IconButton(tooltip: 'Attach a file', onPressed: _busy || _uploading ? null : _pickAttachment, icon: _uploading ? const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2)) : const Icon(Icons.attach_file_rounded)),
+              Expanded(child: TextField(controller: _reply, minLines: 1, maxLines: 4, decoration: const InputDecoration(hintText: 'Reply to support…', border: OutlineInputBorder()), onSubmitted: (_) => _sendReply())),
+              const SizedBox(width: 8),
+              IconButton.filled(onPressed: _busy || _uploading ? null : _sendReply, icon: _busy ? const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2)) : const Icon(Icons.send_rounded)),
+            ]),
+          ]))),
       ]))),
     );
   }
@@ -411,8 +497,16 @@ class _SupportTicketFormState extends State<_SupportTicketForm> {
   String _category = 'GENERAL';
   String _preferred = 'IN_APP';
   bool _saving = false;
+
   @override
-  void dispose() { _name.dispose(); _phone.dispose(); _email.dispose(); _subject.dispose(); _description.dispose(); super.dispose(); }
+  void dispose() {
+    _name.dispose();
+    _phone.dispose();
+    _email.dispose();
+    _subject.dispose();
+    _description.dispose();
+    super.dispose();
+  }
 
   Future<void> _submit() async {
     if (!_form.currentState!.validate() || _saving) return;
@@ -420,23 +514,34 @@ class _SupportTicketFormState extends State<_SupportTicketForm> {
     try {
       final ticket = await api.createSupportTicket(conversationId: widget.conversation.id, contactName: _name.text.trim(), phone: _phone.text.trim(), email: _email.text.trim(), preferredContact: _preferred, category: _category, subject: _subject.text.trim(), description: _description.text.trim());
       if (mounted) Navigator.of(context).pop(ticket);
-    } on ApiException catch (error) { if (!mounted) return; setState(() => _saving = false); showMessage(context, 'Could not file the ticket', error.message); }
+    } on ApiException catch (error) {
+      if (!mounted) return;
+      setState(() => _saving = false);
+      showMessage(context, 'Could not file the ticket', error.message);
+    }
   }
 
   @override
-  Widget build(BuildContext context) => AlertDialog(
-    title: const Text('File a support ticket'),
-    content: SizedBox(width: 480, child: Form(key: _form, child: SingleChildScrollView(child: Column(mainAxisSize: MainAxisSize.min, children: [
-      _field(_name, 'Your name'), _field(_phone, 'Phone number', keyboard: TextInputType.phone), _field(_email, 'Email (optional)', keyboard: TextInputType.emailAddress), _field(_subject, 'Subject'),
-      DropdownButtonFormField<String>(initialValue: _category, decoration: const InputDecoration(labelText: 'Category'), items: const ['ACCOUNT', 'PAYMENTS', 'VIP', 'ACADEMY', 'SIGNALS', 'TECHNICAL', 'GENERAL'].map((value) => DropdownMenuItem(value: value, child: Text(value))).toList(), onChanged: (value) => setState(() => _category = value ?? 'GENERAL')),
-      DropdownButtonFormField<String>(initialValue: _preferred, decoration: const InputDecoration(labelText: 'Preferred contact method'), items: const [DropdownMenuItem(value: 'IN_APP', child: Text('In app')), DropdownMenuItem(value: 'PHONE', child: Text('Phone')), DropdownMenuItem(value: 'WHATSAPP', child: Text('WhatsApp')), DropdownMenuItem(value: 'EMAIL', child: Text('Email'))], onChanged: (value) => setState(() => _preferred = value ?? 'IN_APP')),
-      _field(_description, 'How can we help?', maxLines: 4),
-    ])))),
-    actions: [TextButton(onPressed: _saving ? null : () => Navigator.of(context).pop(), child: const Text('Cancel')), FilledButton(onPressed: _saving ? null : _submit, child: _saving ? const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2)) : const Text('Submit'))],
-  );
+  Widget build(BuildContext context) {
+    return AlertDialog(
+      title: const Text('File a support ticket'),
+      content: SizedBox(width: 480, child: Form(key: _form, child: SingleChildScrollView(child: Column(mainAxisSize: MainAxisSize.min, children: [
+        _field(_name, 'Your name'),
+        _field(_phone, 'Phone number', keyboard: TextInputType.phone),
+        _field(_email, 'Email (optional)', keyboard: TextInputType.emailAddress),
+        _field(_subject, 'Subject'),
+        DropdownButtonFormField<String>(initialValue: _category, decoration: const InputDecoration(labelText: 'Category'), items: const ['ACCOUNT', 'PAYMENTS', 'VIP', 'ACADEMY', 'SIGNALS', 'TECHNICAL', 'GENERAL'].map((value) => DropdownMenuItem(value: value, child: Text(value))).toList(), onChanged: (value) => setState(() => _category = value ?? 'GENERAL')),
+        DropdownButtonFormField<String>(initialValue: _preferred, decoration: const InputDecoration(labelText: 'Preferred contact method'), items: const [DropdownMenuItem(value: 'IN_APP', child: Text('In app')), DropdownMenuItem(value: 'PHONE', child: Text('Phone')), DropdownMenuItem(value: 'WHATSAPP', child: Text('WhatsApp')), DropdownMenuItem(value: 'EMAIL', child: Text('Email'))], onChanged: (value) => setState(() => _preferred = value ?? 'IN_APP')),
+        _field(_description, 'How can we help?', maxLines: 4),
+      ])))),
+      actions: [
+        TextButton(onPressed: _saving ? null : () => Navigator.of(context).pop(), child: const Text('Cancel')),
+        FilledButton(onPressed: _saving ? null : _submit, child: _saving ? const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2)) : const Text('Submit')),
+      ],
+    );
+  }
 
-  Widget _field(TextEditingController controller, String label, {TextInputType? keyboard, int maxLines = 1}) => Padding(
-    padding: const EdgeInsets.only(bottom: 10),
-    child: TextFormField(controller: controller, keyboardType: keyboard, maxLines: maxLines, validator: (value) => value == null || value.trim().isEmpty ? 'Required' : null, decoration: InputDecoration(labelText: label)),
-  );
+  Widget _field(TextEditingController controller, String label, {TextInputType? keyboard, int maxLines = 1}) {
+    return Padding(padding: const EdgeInsets.only(bottom: 10), child: TextFormField(controller: controller, keyboardType: keyboard, maxLines: maxLines, validator: (value) => value == null || value.trim().isEmpty ? 'Required' : null, decoration: InputDecoration(labelText: label)));
+  }
 }
