@@ -88,6 +88,7 @@ class Api {
 
     http.Response response;
     try {
+      // 90s: Render free tier needs ~50s to wake a spun-down instance.
       final streamed = await _client
           .send(request)
           .timeout(const Duration(seconds: 90));
@@ -123,7 +124,780 @@ class Api {
   }
 
   Future<AuthResult> login(String email, String password) async {
-    final data = await _send('POST', 'api/auth/login', body: {'email': email, 'password': password});
+    final data = await _send(
+      'POST',
+      'api/auth/login',
+      body: {'email': email, 'password': password},
+    );
+    return AuthResult.fromJson((data as Map).cast<String, dynamic>());
+  }
+
+  Future<AuthResult> register(
+    String name,
+    String email,
+    String phone,
+    String password,
+  ) async {
+    final data = await _send(
+      'POST',
+      'api/auth/register',
+      body: {
+        'name': name,
+        'email': email,
+        'phone': phone,
+        'password': password,
+      },
+    );
+    return AuthResult.fromJson((data as Map).cast<String, dynamic>());
+  }
+
+  Future<void> requestPasswordReset(String email) async {
+    await _send(
+      'POST',
+      'api/auth/password-reset/request',
+      body: {'email': email.trim()},
+    );
+  }
+
+  Future<void> resetPassword({
+    required String email,
+    required String code,
+    required String password,
+  }) async {
+    await _send(
+      'POST',
+      'api/auth/password-reset/confirm',
+      body: {'email': email.trim(), 'code': code, 'password': password},
+    );
+  }
+
+  Future<AppUser> me() async {
+    final data = await _send('GET', 'api/me');
+    return AppUser.fromJson((data as Map).cast<String, dynamic>());
+  }
+
+  Future<AppUser> updateProfile({
+    String? name,
+    String? phone,
+    String? avatarUrl,
+  }) async {
+    final body = <String, String>{};
+    if (name != null) body['name'] = name;
+    if (phone != null) body['phone'] = phone;
+    if (avatarUrl != null) body['avatarUrl'] = avatarUrl;
+    final data = await _send('PUT', 'api/me', body: body);
+    return AppUser.fromJson((data as Map).cast<String, dynamic>());
+  }
+
+  Future<HomeData> home() async {
+    final data = await _send('GET', 'api/home');
+    return HomeData.fromJson((data as Map).cast<String, dynamic>());
+  }
+
+  Future<Settings> settings() async {
+    final data = await _send('GET', 'api/settings/public');
+    return Settings.fromJson((data as Map).cast<String, dynamic>());
+  }
+
+  Future<List<Signal>> signals({String? status, String? symbol}) async {
+    final data = await _send(
+      'GET',
+      'api/signals',
+      query: {
+        if (status != null && status.isNotEmpty) 'status': status,
+        if (symbol != null && symbol.isNotEmpty) 'symbol': symbol,
+      },
+    );
+    return _parseList(data, Signal.fromJson);
+  }
+
+  Future<List<Room>> rooms() async {
+    final data = await _send('GET', 'api/rooms');
+    return _parseList(data, Room.fromJson);
+  }
+
+  Future<Room> createRoom({
+    required String name,
+    required String description,
+  }) async {
+    final data = await _send(
+      'POST',
+      'api/admin/rooms',
+      body: {'name': name, 'description': description},
+    );
+    return Room.fromJson((data as Map).cast<String, dynamic>());
+  }
+
+  Future<List<FeedItem>> feed(String filter) async {
+    final data = await _send(
+      'GET',
+      'api/rooms/feed',
+      query: {'filter': filter},
+    );
+    return _parseList(data, FeedItem.fromJson);
+  }
+
+  Future<FeedItem> createThread({
+    required String title,
+    required String message,
+  }) async {
+    final data = await _send(
+      'POST',
+      'api/rooms/community/threads',
+      body: {'title': title, 'message': message},
+    );
+    return FeedItem.fromJson((data as Map).cast<String, dynamic>());
+  }
+
+  Future<FeedItem> setThreadOpen({
+    required int roomId,
+    required int threadId,
+    required bool open,
+  }) async {
+    final data = await _send(
+      'PATCH',
+      'api/rooms/$roomId/threads/$threadId',
+      body: {'open': open},
+    );
+    return FeedItem.fromJson((data as Map).cast<String, dynamic>());
+  }
+
+  Future<List<RoomMessage>> messages(int roomId, {int? threadId}) async {
+    final data = await _send(
+      'GET',
+      'api/rooms/$roomId/messages',
+      query: threadId == null ? null : {'threadId': '$threadId'},
+    );
+    return _parseList(data, RoomMessage.fromJson);
+  }
+
+  Future<RoomMessage> sendMessage(
+    int roomId,
+    String text, {
+    int? threadId,
+    String? attachmentUrl,
+    String? attachmentType,
+  }) async {
+    final data = await _send(
+      'POST',
+      'api/rooms/$roomId/messages',
+      query: threadId == null ? null : {'threadId': '$threadId'},
+      body: {
+        'text': text,
+        'attachmentUrl': ?attachmentUrl,
+        'attachmentType': ?attachmentType,
+      },
+    );
+    return RoomMessage.fromJson((data as Map).cast<String, dynamic>());
+  }
+
+  Future<void> deleteRoomMessage(int roomId, int messageId) async {
+    await _send('DELETE', 'api/admin/rooms/$roomId/messages/$messageId');
+  }
+
+  Future<WalletData> wallet() async {
+    final data = await _send('GET', 'api/wallet');
+    return WalletData.fromJson((data as Map).cast<String, dynamic>());
+  }
+
+  Future<DepositResult> deposit({
+    required String broker,
+    required String clientId,
+    required double amount,
+    required String wallet,
+    required String mobile,
+  }) async {
+    final data = await _send(
+      'POST',
+      'api/deposits',
+      body: {
+        'broker': broker,
+        'clientId': clientId,
+        'amount': amount,
+        'wallet': wallet,
+        'mobile': mobile,
+      },
+    );
+    return DepositResult.fromJson((data as Map).cast<String, dynamic>());
+  }
+
+  Future<WithdrawResult> withdraw({
+    required String payout,
+    required String mobile,
+    required double amount,
+    required String sourceType,
+    required String sourceDetail,
+    required String proofUrl,
+  }) async {
+    final data = await _send(
+      'POST',
+      'api/withdrawals',
+      body: {
+        'payout': payout,
+        'mobile': mobile,
+        'amount': amount,
+        'sourceType': sourceType,
+        'sourceDetail': sourceDetail,
+        'proofUrl': proofUrl,
+      },
+    );
+    return WithdrawResult.fromJson((data as Map).cast<String, dynamic>());
+  }
+
+  Future<String> uploadImage(XFile file) async {
+    return _uploadMedia(file, video: false);
+  }
+
+  Future<String> uploadVideo(XFile file) async {
+    return _uploadMedia(file, video: true);
+  }
+
+  Future<String> uploadRoomAttachment(int roomId, PlatformFile file) async {
+    final size = await file.length();
+    if (size == null) {
+      throw const ApiException(
+        'Could not determine the selected file size. Please select it again.',
+      );
+    }
+    _validateChatAttachment(file.name, size);
+    final endpoint = Uri.parse(
+      '${session.server}api/rooms/$roomId/attachments',
+    );
+    if (kIsWeb) {
+      return _uploadChatAttachmentInBrowser(endpoint, file.uri, file.name);
+    }
+    return _uploadChatAttachmentStream(
+      endpoint,
+      file.name,
+      size,
+      file.readAsByteStream(),
+    );
+  }
+
+  Future<String> uploadRoomRecording(int roomId, XFile file) async {
+    final size = await file.length();
+    _validateChatAttachment(file.name, size);
+    final endpoint = Uri.parse(
+      '${session.server}api/rooms/$roomId/attachments',
+    );
+    if (kIsWeb) {
+      return _uploadChatAttachmentInBrowser(
+        endpoint,
+        Uri.parse(file.path),
+        file.name,
+      );
+    }
+    return _uploadChatAttachmentStream(
+      endpoint,
+      file.name,
+      size,
+      file.openRead(),
+    );
+  }
+
+  void _validateChatAttachment(String filename, int size) {
+    if (!_courseAssetMimeTypes.containsKey(_extension(filename))) {
+      throw const ApiException(
+        'Choose an image, video, PDF, Office document, or audio file.',
+      );
+    }
+    if (size <= 0) {
+      throw const ApiException('The selected file is empty.');
+    }
+    if (size > _maxChatAttachmentBytes) {
+      throw const ApiException('Chat files must be 80 MB or smaller.');
+    }
+  }
+
+  String _extension(String filename) {
+    final lower = filename.toLowerCase();
+    final dot = lower.lastIndexOf('.');
+    return dot < 0 ? '' : lower.substring(dot);
+  }
+
+  Future<String> _uploadChatAttachmentStream(
+    Uri endpoint,
+    String filename,
+    int size,
+    Stream<List<int>> stream,
+  ) async {
+    final token = session.token;
+    if (token == null || token.isEmpty) {
+      throw const ApiException('Sign in to attach files to chat.');
+    }
+    final request = http.MultipartRequest('POST', endpoint)
+      ..headers['Authorization'] = 'Bearer $token';
+    try {
+      request.files.add(
+        http.MultipartFile(
+          'file',
+          stream,
+          size,
+          filename: filename,
+          contentType: MediaType.parse(
+            _courseAssetMimeTypes[_extension(filename)]!,
+          ),
+        ),
+      );
+      final streamed = await request.send().timeout(
+        const Duration(minutes: 15),
+      );
+      final response = await http.Response.fromStream(streamed);
+      return _uploadedChatAttachmentUrl(response.statusCode, response.body);
+    } on ApiException {
+      rethrow;
+    } on TimeoutException {
+      throw const ApiException(
+        'The upload timed out. Check your connection and try again.',
+      );
+    } catch (error, stackTrace) {
+      debugPrint('ATG chat-file upload failed: $error\n$stackTrace');
+      throw const ApiException(
+        'Could not upload the chat file. Check your connection and try again.',
+      );
+    }
+  }
+
+  Future<String> _uploadChatAttachmentInBrowser(
+    Uri endpoint,
+    Uri fileUri,
+    String filename,
+  ) async {
+    final token = session.token;
+    if (token == null || token.isEmpty) {
+      throw const ApiException('Sign in to attach files to chat.');
+    }
+    try {
+      final response = await browser_upload.uploadCourseAssetInBrowser(
+        endpoint: endpoint,
+        token: token,
+        fileUri: fileUri,
+        filename: filename,
+      );
+      return _uploadedChatAttachmentUrl(response.statusCode, response.body);
+    } on ApiException {
+      rethrow;
+    } on TimeoutException {
+      throw const ApiException(
+        'The upload timed out. Check your connection and try again.',
+      );
+    } catch (error, stackTrace) {
+      debugPrint('ATG browser chat-file upload failed: $error\n$stackTrace');
+      throw const ApiException(
+        'Could not upload the chat file. Check your connection and try again.',
+      );
+    }
+  }
+
+  String _uploadedChatAttachmentUrl(int statusCode, String body) {
+    dynamic decoded;
+    try {
+      decoded = body.isEmpty ? null : jsonDecode(body);
+    } catch (_) {
+      decoded = null;
+    }
+    if (statusCode >= 200 &&
+        statusCode < 300 &&
+        decoded is Map &&
+        decoded['url'] is String) {
+      return decoded['url'] as String;
+    }
+    final message = decoded is Map && decoded['message'] is String
+        ? decoded['message'] as String
+        : decoded is Map && decoded['error'] is String
+        ? decoded['error'] as String
+        : 'Could not upload the chat file ($statusCode)';
+    throw ApiException(message, statusCode);
+  }
+
+  Future<String> uploadCourseAsset(XFile file) async {
+    final size = await file.length();
+    if (kIsWeb) {
+      return _uploadCourseAssetInBrowser(Uri.parse(file.path), file.name, size);
+    }
+    return _uploadCourseAssetStream(file.name, size, file.openRead());
+  }
+
+  Future<String> uploadCourseMaterial(PlatformFile file) async {
+    final size = await file.length();
+    if (size == null) {
+      throw const ApiException(
+        'Could not determine the selected file size. Please select it again.',
+      );
+    }
+    if (kIsWeb) {
+      return _uploadCourseAssetInBrowser(file.uri, file.name, size);
+    }
+    return _uploadCourseAssetStream(file.name, size, file.readAsByteStream());
+  }
+
+  Future<String> _uploadCourseAssetStream(
+    String filename,
+    int size,
+    Stream<List<int>> stream,
+  ) async {
+    final mime = _courseAssetMimeType(filename);
+    _validateCourseAssetSize(size);
+
+    final uri = Uri.parse('${session.server}api/admin/course-assets');
+    final request = http.MultipartRequest('POST', uri);
+    final token = session.token;
+    if (token != null && token.isNotEmpty) {
+      request.headers['Authorization'] = 'Bearer $token';
+    }
+
+    try {
+      request.files.add(
+        http.MultipartFile(
+          'file',
+          stream,
+          size,
+          filename: filename,
+          contentType: MediaType.parse(mime),
+        ),
+      );
+      final streamed = await request.send().timeout(
+        const Duration(minutes: 15),
+      );
+      final response = await http.Response.fromStream(streamed);
+      return _uploadedCourseAssetUrl(response.statusCode, response.body);
+    } on ApiException {
+      rethrow;
+    } on TimeoutException {
+      throw const ApiException(
+        'The upload timed out. Check your connection and try again.',
+      );
+    } catch (error, stackTrace) {
+      debugPrint('ATG course-file upload failed: $error\n$stackTrace');
+      throw const ApiException(
+        'Could not upload the course file. Check your connection and try again.',
+      );
+    }
+  }
+
+  Future<String> _uploadCourseAssetInBrowser(
+    Uri fileUri,
+    String filename,
+    int size,
+  ) async {
+    _courseAssetMimeType(filename);
+    _validateCourseAssetSize(size);
+    final token = session.token;
+    if (token == null || token.isEmpty) {
+      throw const ApiException('Sign in as an admin to upload course files.');
+    }
+    try {
+      final response = await browser_upload.uploadCourseAssetInBrowser(
+        endpoint: Uri.parse('${session.server}api/admin/course-assets'),
+        token: token,
+        fileUri: fileUri,
+        filename: filename,
+      );
+      return _uploadedCourseAssetUrl(response.statusCode, response.body);
+    } on ApiException {
+      rethrow;
+    } on TimeoutException {
+      throw const ApiException(
+        'The upload timed out. Check your connection and try again.',
+      );
+    } catch (error, stackTrace) {
+      debugPrint('ATG browser course-file upload failed: $error\n$stackTrace');
+      throw const ApiException(
+        'Could not upload the course file. Check your connection and try again.',
+      );
+    }
+  }
+
+  String _courseAssetMimeType(String filename) {
+    final lower = filename.toLowerCase();
+    final dot = lower.lastIndexOf('.');
+    final extension = dot < 0 ? '' : lower.substring(dot);
+    final mime = _courseAssetMimeTypes[extension];
+    if (mime == null) {
+      throw const ApiException(
+        'Choose an image, video, PDF, Office document, or audio file.',
+      );
+    }
+    return mime;
+  }
+
+  void _validateCourseAssetSize(int size) {
+    if (size <= 0) {
+      throw const ApiException('The selected file is empty.');
+    }
+    if (size > _maxCourseAssetBytes) {
+      throw const ApiException('Course files must be 250 MB or smaller.');
+    }
+  }
+
+  String _uploadedCourseAssetUrl(int statusCode, String body) {
+    dynamic decoded;
+    try {
+      decoded = body.isEmpty ? null : jsonDecode(body);
+    } catch (_) {
+      decoded = null;
+    }
+    if (statusCode >= 200 &&
+        statusCode < 300 &&
+        decoded is Map &&
+        decoded['url'] is String) {
+      return decoded['url'] as String;
+    }
+    final message = decoded is Map && decoded['message'] is String
+        ? decoded['message'] as String
+        : decoded is Map && decoded['error'] is String
+        ? decoded['error'] as String
+        : 'Could not upload the course file ($statusCode)';
+    throw ApiException(message, statusCode);
+  }
+
+  Future<String> _uploadMedia(XFile file, {required bool video}) async {
+    final uri = Uri.parse('${session.server}api/uploads');
+    final request = http.MultipartRequest('POST', uri);
+    final token = session.token;
+    if (token != null && token.isNotEmpty) {
+      request.headers['Authorization'] = 'Bearer $token';
+    }
+
+    final name = file.name.isEmpty
+        ? (video ? 'lesson.mp4' : 'proof.jpg')
+        : file.name;
+    final lower = name.toLowerCase();
+    final mime = video
+        ? lower.endsWith('.webm')
+              ? 'video/webm'
+              : lower.endsWith('.mov')
+              ? 'video/quicktime'
+              : lower.endsWith('.m4v')
+              ? 'video/x-m4v'
+              : 'video/mp4'
+        : lower.endsWith('.png')
+        ? 'image/png'
+        : lower.endsWith('.webp')
+        ? 'image/webp'
+        : lower.endsWith('.heic')
+        ? 'image/heic'
+        : 'image/jpeg';
+
+    try {
+      request.files.add(
+        http.MultipartFile.fromBytes(
+          'file',
+          await file.readAsBytes(),
+          filename: name,
+          contentType: MediaType.parse(mime),
+        ),
+      );
+      final streamed = await request.send().timeout(
+        const Duration(seconds: 90),
+      );
+      final response = await http.Response.fromStream(streamed);
+      dynamic decoded;
+      try {
+        decoded = response.body.isEmpty ? null : jsonDecode(response.body);
+      } catch (_) {
+        decoded = null;
+      }
+      if (response.statusCode >= 200 &&
+          response.statusCode < 300 &&
+          decoded is Map &&
+          decoded['url'] is String) {
+        return decoded['url'] as String;
+      }
+      final message = decoded is Map && decoded['error'] is String
+          ? decoded['error'] as String
+          : 'Could not upload that ${video ? 'video' : 'image'} (${response.statusCode})';
+      throw ApiException(message, response.statusCode);
+    } on ApiException {
+      rethrow;
+    } catch (_) {
+      throw const ApiException(connectionMessage);
+    }
+  }
+
+  Future<List<CourseRow>> courses() async {
+    final data = await _send('GET', 'api/courses');
+    return _parseList(data, CourseRow.fromJson);
+  }
+
+  Future<CourseDetail> course(int id) async {
+    final data = await _send('GET', 'api/courses/$id');
+    return CourseDetail.fromJson((data as Map).cast<String, dynamic>());
+  }
+
+  Future<void> completeLesson(int courseId, int lessonId) async {
+    await _send(
+      'POST',
+      'api/courses/$courseId/complete',
+      body: {'lessonId': lessonId},
+    );
+  }
+
+  Future<List<AcademyComment>> academyComments(
+    int courseId, {
+    int? lessonId,
+  }) async {
+    final path = lessonId == null
+        ? 'api/courses/$courseId/comments'
+        : 'api/courses/$courseId/lessons/$lessonId/comments';
+    final data = await _send('GET', path);
+    return _parseList(data, AcademyComment.fromJson);
+  }
+
+  Future<AcademyComment> addAcademyComment(
+    int courseId,
+    String text, {
+    int? lessonId,
+  }) async {
+    final path = lessonId == null
+        ? 'api/courses/$courseId/comments'
+        : 'api/courses/$courseId/lessons/$lessonId/comments';
+    final data = await _send('POST', path, body: {'text': text});
+    return AcademyComment.fromJson((data as Map).cast<String, dynamic>());
+  }
+
+  Future<void> enrollInFreeCourse(int courseId) async {
+    await _send('POST', 'api/courses/$courseId/enroll');
+  }
+
+  Future<List<Purchase>> purchases() async {
+    final data = await _send('GET', 'api/purchases');
+    return _parseList(data, Purchase.fromJson);
+  }
+
+  Future<Purchase> purchase(
+    String type, {
+    int? courseId,
+    String? proofUrl,
+  }) async {
+    final data = await _send(
+      'POST',
+      'api/purchases',
+      body: {'type': type, 'courseId': ?courseId, 'proofUrl': ?proofUrl},
+    );
+    return Purchase.fromJson((data as Map).cast<String, dynamic>());
+  }
+
+  Future<List<AppUser>> adminUsers() async {
+    final data = await _send('GET', 'api/admin/users');
+    return _parseList(data, AppUser.fromJson);
+  }
+
+  Future<AppUser> setMembership(int userId, String membership) async {
+    final data = await _send(
+      'PATCH',
+      'api/admin/users/$userId/membership',
+      body: {'membership': membership},
+    );
+    return AppUser.fromJson((data as Map).cast<String, dynamic>());
+  }
+
+  Future<AppUser> assignAdmin(int userId) async {
+    final data = await _send('POST', 'api/admin/users/$userId/assign-admin');
+    return AppUser.fromJson((data as Map).cast<String, dynamic>());
+  }
+
+  Future<AdminRequests> adminRequests() async {
+    final data = await _send('GET', 'api/admin/requests');
+    return AdminRequests.fromJson((data as Map).cast<String, dynamic>());
+  }
+
+  Future<void> decide(String kind, int id, bool approve, String note) async {
+    final path = kind == 'DEPOSIT'
+        ? 'api/admin/deposits/$id/decide'
+        : kind == 'WITHDRAWAL'
+        ? 'api/admin/withdrawals/$id/decide'
+        : 'api/admin/purchases/$id/decide';
+    await _send('POST', path, body: {'approve': approve, 'note': note});
+  }
+
+  Future<List<Signal>> adminSignals() async {
+    final data = await _send('GET', 'api/admin/signals');
+    return _parseList(data, Signal.fromJson);
+  }
+
+  Future<Signal> createSignal(Signal signal) async {
+    final data = await _send(
+      'POST',
+      'api/admin/signals',
+      body: {
+        'title': signal.title,
+        'subtitle': signal.subtitle,
+        'symbol': signal.symbol,
+        'side': signal.side,
+        'status': signal.status,
+        'roomLabel': signal.roomLabel,
+        'entry': signal.entry,
+        'stopLoss': signal.stopLoss,
+        'targets': signal.targets,
+        'ruleName': signal.ruleName,
+        'participants': signal.participants,
+      },
+    );
+    return Signal.fromJson((data as Map).cast<String, dynamic>());
+  }
+
+  Future<void> deleteSignal(int id) async {
+    await _send('DELETE', 'api/admin/signals/$id');
+  }
+
+  Future<Course> createCourse({
+    required String title,
+    required String subtitle,
+    required String description,
+    required double price,
+    required String level,
+    String imageUrl = '',
+    required List<Map<String, Object?>> lessons,
+  }) async {
+    final data = await _send(
+      'POST',
+      'api/admin/courses',
+      body: {
+        'title': title,
+        'subtitle': subtitle,
+        'description': description,
+        'price': price,
+        'level': level,
+        'imageUrl': imageUrl,
+        'lessons': lessons,
+      },
+    );
+    return Course.fromJson((data as Map).cast<String, dynamic>());
+  }
+
+  Future<void> deleteCourse(int id) async {
+    await _send('DELETE', 'api/admin/courses/$id');
+  }
+
+  Future<Settings> adminSettings() async {
+    final data = await _send('GET', 'api/admin/settings');
+    return Settings.fromJson((data as Map).cast<String, dynamic>());
+  }
+
+  Future<Settings> updateSettings(Map<String, Object?> values) async {
+    final data = await _send('PUT', 'api/admin/settings', body: values);
+    return Settings.fromJson((data as Map).cast<String, dynamic>());
+  }
+
+  Future<AuthResult> updateAdminAccount({
+    required String currentPassword,
+    required String name,
+    required String phone,
+    required String email,
+    String? password,
+  }) async {
+    final data = await _send(
+      'PUT',
+      'api/admin/account',
+      body: {
+        'currentPassword': currentPassword,
+        'name': name.trim(),
+        'phone': phone.trim(),
+        'email': email.trim(),
+        if ((password ?? '').isNotEmpty) 'password': password,
+      },
+    );
     return AuthResult.fromJson((data as Map).cast<String, dynamic>());
   }
 
@@ -139,7 +913,9 @@ class Api {
 
   Future<SupportConversationDetail> supportConversation(int id) async {
     final data = await _send('GET', 'api/support/conversations/$id');
-    return SupportConversationDetail.fromJson((data as Map).cast<String, dynamic>());
+    return SupportConversationDetail.fromJson(
+      (data as Map).cast<String, dynamic>(),
+    );
   }
 
   Future<SupportChatResult> sendSupportMessage(
@@ -272,7 +1048,9 @@ class Api {
   }) async {
     final data = await _send(
       id == null ? 'POST' : 'PUT',
-      id == null ? 'api/admin/support/knowledge' : 'api/admin/support/knowledge/$id',
+      id == null
+          ? 'api/admin/support/knowledge'
+          : 'api/admin/support/knowledge/$id',
       body: {
         'title': title,
         'category': category,
@@ -281,10 +1059,25 @@ class Api {
         'active': active,
       },
     );
-    return SupportKnowledgeEntry.fromJson((data as Map).cast<String, dynamic>());
+    return SupportKnowledgeEntry.fromJson(
+      (data as Map).cast<String, dynamic>(),
+    );
   }
 
   Future<void> deleteSupportKnowledge(int id) async {
     await _send('DELETE', 'api/admin/support/knowledge/$id');
+  }
+
+  Future<void> registerPushToken(String token) async {
+    await _send(
+      'POST',
+      'api/push/register',
+      body: {
+        'token': token,
+        'platform': defaultTargetPlatform == TargetPlatform.iOS
+            ? 'ios'
+            : 'android',
+      },
+    );
   }
 }
