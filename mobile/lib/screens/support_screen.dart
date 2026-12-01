@@ -109,13 +109,13 @@ class _SupportScreenState extends State<SupportScreen> {
       showToast(context, 'A message can include up to five attachments.');
       return;
     }
-    final selection = await FilePicker.platform.pickFiles(withData: kIsWeb);
-    if (selection == null || selection.files.isEmpty || !mounted) return;
+    final selection = await FilePicker.pickFiles();
+    if (selection.isEmpty || !mounted) return;
     setState(() => _uploading = true);
     try {
       final url = await _media.uploadConversationAttachment(
         conversation.id,
-        selection.files.single,
+        selection.single,
       );
       if (mounted) setState(() => _attachments.add(url));
     } on ApiException catch (error) {
@@ -389,11 +389,11 @@ class _SupportTicketScreenState extends State<SupportTicketScreen> {
       showToast(context, 'A message can include up to five attachments.');
       return;
     }
-    final result = await FilePicker.platform.pickFiles(withData: kIsWeb);
-    if (result == null || result.files.isEmpty || !mounted) return;
+    final result = await FilePicker.pickFiles();
+    if (result.isEmpty || !mounted) return;
     setState(() => _uploading = true);
     try {
-      final url = await _media.uploadTicketAttachment(widget.ticket.id, result.files.single);
+      final url = await _media.uploadTicketAttachment(widget.ticket.id, result.single);
       if (mounted) setState(() => _attachments.add(url));
     } on ApiException catch (error) {
       if (mounted) showToast(context, error.message);
