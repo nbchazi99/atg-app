@@ -90,7 +90,8 @@ public final class SupportDtos {
 
     public record AdminReplyReq(
             @NotBlank @Size(max = 4000) String text,
-            boolean internalNote) {}
+            boolean internalNote,
+            List<String> attachmentUrls) {}
 
     public record TicketStatusReq(
             String status,
