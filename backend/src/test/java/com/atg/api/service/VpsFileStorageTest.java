@@ -28,11 +28,24 @@ class VpsFileStorageTest {
         String url = storage.storeSupportAttachment(file, ".pdf", "application/pdf");
 
         assertThat(url).startsWith("https://api.example.test/uploads/support-attachments/");
+        assertThat(storage.isValidSupportAttachmentUrl(url)).isTrue();
         Matcher filename = Pattern.compile("/uploads/support-attachments/([0-9a-f-]{36}\\.pdf)$")
                 .matcher(url);
         assertThat(filename.find()).isTrue();
         assertThat(Files.readAllBytes(uploadRoot.resolve("support-attachments")
                 .resolve(filename.group(1)))).containsExactly(1, 2, 3);
+    }
+
+    @Test
+    void validatesOnlyConfiguredVpsSupportAttachmentUrls() {
+        VpsFileStorage storage = new VpsFileStorage(uploadRoot.toString(), "https://api.example.test/");
+
+        assertThat(storage.isValidSupportAttachmentUrl(
+                "https://api.example.test/uploads/support-attachments/123.pdf")).isTrue();
+        assertThat(storage.isValidSupportAttachmentUrl(
+                "https://evil.example/uploads/support-attachments/123.pdf")).isFalse();
+        assertThat(storage.isValidSupportAttachmentUrl(
+                "https://api.example.test/uploads/course-assets/123.pdf")).isFalse();
     }
 
     @Test
