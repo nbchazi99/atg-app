@@ -6,7 +6,6 @@ import com.atg.api.repo.RoomRepository;
 import com.atg.api.repo.UserRepository;
 import com.atg.api.service.SupportService;
 import com.atg.api.service.VpsFileStorage;
-import org.springframework.beans.factory.annotation.Value;
 import org.springframework.http.HttpStatus;
 import org.springframework.security.core.Authentication;
 import org.springframework.security.core.context.SecurityContextHolder;
@@ -75,6 +74,24 @@ public class UploadController extends BaseController {
         User user = currentUserOrNull();
         if (user == null) support.validateGuestConversationAttachment(conversationId, guestToken);
         else support.validateUserConversationAttachment(conversationId, user);
+        return storeSupportAttachment(file);
+    }
+
+    @PostMapping("/support/tickets/{ticketId}/attachments")
+    public Map<String, Object> uploadUserSupportTicketAttachment(@PathVariable Long ticketId,
+            @RequestParam("file") MultipartFile file) {
+        support.validateUserTicketAttachment(ticketId, me());
+        return storeSupportAttachment(file);
+    }
+
+    @PostMapping("/admin/support/tickets/{ticketId}/attachments")
+    public Map<String, Object> uploadAdminSupportTicketAttachment(@PathVariable Long ticketId,
+            @RequestParam("file") MultipartFile file) {
+        support.validateAdminTicketAttachment(ticketId, me());
+        return storeSupportAttachment(file);
+    }
+
+    private Map<String, Object> storeSupportAttachment(MultipartFile file) {
         String extension = chatAttachmentExtension(file);
         return Map.of("url", fileStorage.storeSupportAttachment(
                 file, extension, chatAttachmentContentType(extension)));
