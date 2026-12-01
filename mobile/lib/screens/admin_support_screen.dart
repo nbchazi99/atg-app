@@ -1,9 +1,13 @@
+import 'package:file_picker/file_picker.dart';
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 
 import '../api.dart';
 import '../app_state.dart';
 import '../models.dart';
 import '../realtime.dart';
+import '../session.dart';
+import '../support_media.dart';
 import '../theme.dart';
 import '../widgets.dart';
 
@@ -213,38 +217,20 @@ class _AdminSupportScreenState extends State<AdminSupportScreen> {
                             children: [
                               Row(
                                 children: [
-                                  Expanded(
-                                    child: Text(entry.title, style: AtgText.h3),
-                                  ),
-                                  Text(
-                                    entry.active ? 'ACTIVE' : 'DISABLED',
-                                    style: AtgText.tiny,
-                                  ),
+                                  Expanded(child: Text(entry.title, style: AtgText.h3)),
+                                  Text(entry.active ? 'ACTIVE' : 'DISABLED', style: AtgText.tiny),
                                 ],
                               ),
                               const SizedBox(height: 4),
                               Text(entry.category, style: AtgText.tiny),
                               const SizedBox(height: 8),
-                              Text(
-                                entry.content,
-                                maxLines: 4,
-                                overflow: TextOverflow.ellipsis,
-                                style: AtgText.bodySmall,
-                              ),
+                              Text(entry.content, maxLines: 4, overflow: TextOverflow.ellipsis, style: AtgText.bodySmall),
                               const SizedBox(height: 8),
                               Wrap(
                                 spacing: 8,
                                 children: [
-                                  TextButton.icon(
-                                    onPressed: () => _editKnowledge(entry),
-                                    icon: const Icon(Icons.edit_outlined, size: 18),
-                                    label: const Text('Edit'),
-                                  ),
-                                  TextButton.icon(
-                                    onPressed: () => _deleteKnowledge(entry),
-                                    icon: const Icon(Icons.delete_outline, size: 18),
-                                    label: const Text('Delete'),
-                                  ),
+                                  TextButton.icon(onPressed: () => _editKnowledge(entry), icon: const Icon(Icons.edit_outlined, size: 18), label: const Text('Edit')),
+                                  TextButton.icon(onPressed: () => _deleteKnowledge(entry), icon: const Icon(Icons.delete_outline, size: 18), label: const Text('Delete')),
                                 ],
                               ),
                             ],
@@ -271,6 +257,8 @@ class AdminSupportTicketScreen extends StatefulWidget {
 
 class _AdminSupportTicketScreenState extends State<AdminSupportTicketScreen> {
   final _reply = TextEditingController();
+  final _media = SupportMediaApi(session);
+  final List<String> _attachments = [];
   SupportTicketDetail? _detail;
   List<AppUser> _admins = const [];
   String _status = 'OPEN';
@@ -278,6 +266,7 @@ class _AdminSupportTicketScreenState extends State<AdminSupportTicketScreen> {
   int? _assignedAdminId;
   bool _internalNote = false;
   bool _busy = false;
+  bool _uploading = false;
 
   static const _statuses = [
     'OPEN',
@@ -326,7 +315,30 @@ class _AdminSupportTicketScreenState extends State<AdminSupportTicketScreen> {
     }
   }
 
+  Future<void> _pickAttachment() async {
+    if (_busy || _uploading) return;
+    if (_attachments.length >= 5) {
+      showToast(context, 'A message can include up to five attachments.');
+      return;
+    }
+    final result = await FilePicker.platform.pickFiles(withData: kIsWeb);
+    if (result == null || result.files.isEmpty || !mounted) return;
+    setState(() => _uploading = true);
+    try {
+      final url = await _media.uploadAdminTicketAttachment(
+        widget.ticket.id,
+        result.files.single,
+      );
+      if (mounted) setState(() => _attachments.add(url));
+    } on ApiException catch (error) {
+      if (mounted) showToast(context, error.message);
+    } finally {
+      if (mounted) setState(() => _uploading = false);
+    }
+  }
+
   Future<void> _saveTicket() async {
+    if (_busy || _uploading) return;
     setState(() => _busy = true);
     try {
       await api.updateAdminSupportTicket(
@@ -349,17 +361,22 @@ class _AdminSupportTicketScreenState extends State<AdminSupportTicketScreen> {
 
   Future<void> _sendReply() async {
     final text = _reply.text.trim();
-    if (_busy || text.isEmpty) return;
+    if (_busy || _uploading || (text.isEmpty && _attachments.isEmpty)) return;
+    final attachments = List<String>.of(_attachments);
     setState(() => _busy = true);
     try {
-      await api.adminSupportReply(
+      await _media.sendAdminTicketReply(
         widget.ticket.id,
         text,
         internalNote: _internalNote,
+        attachmentUrls: attachments,
       );
       if (!mounted) return;
       _reply.clear();
-      setState(() => _busy = false);
+      setState(() {
+        _attachments.clear();
+        _busy = false;
+      });
       await _load();
     } on ApiException catch (error) {
       if (!mounted) return;
@@ -371,6 +388,7 @@ class _AdminSupportTicketScreenState extends State<AdminSupportTicketScreen> {
   @override
   Widget build(BuildContext context) {
     final ticket = _detail?.ticket ?? widget.ticket;
+    final closed = ticket.status == 'RESOLVED' || ticket.status == 'CLOSED';
     return Scaffold(
       backgroundColor: Theme.of(context).scaffoldBackgroundColor,
       body: SafeArea(
@@ -408,7 +426,7 @@ class _AdminSupportTicketScreenState extends State<AdminSupportTicketScreen> {
                       ],
                     ),
             ),
-            if (ticket.status != 'RESOLVED' && ticket.status != 'CLOSED')
+            if (!closed)
               SafeArea(
                 top: false,
                 child: Padding(
@@ -419,15 +437,48 @@ class _AdminSupportTicketScreenState extends State<AdminSupportTicketScreen> {
                         children: [
                           Checkbox(
                             value: _internalNote,
-                            onChanged: (value) => setState(
-                              () => _internalNote = value ?? false,
-                            ),
+                            onChanged: _busy || _uploading
+                                ? null
+                                : (value) => setState(
+                                      () => _internalNote = value ?? false,
+                                    ),
                           ),
-                          const Text('Internal note (hidden from customer)'),
+                          const Expanded(
+                            child: Text('Internal note (hidden from customer)'),
+                          ),
                         ],
                       ),
+                      if (_attachments.isNotEmpty)
+                        Row(
+                          children: [
+                            Expanded(
+                              child: SupportAttachmentList(
+                                urls: List<String>.of(_attachments),
+                              ),
+                            ),
+                            IconButton(
+                              tooltip: 'Remove attachments',
+                              onPressed: _busy || _uploading
+                                  ? null
+                                  : () => setState(_attachments.clear),
+                              icon: const Icon(Icons.close),
+                            ),
+                          ],
+                        ),
                       Row(
+                        crossAxisAlignment: CrossAxisAlignment.end,
                         children: [
+                          IconButton(
+                            tooltip: 'Attach a file',
+                            onPressed: _busy || _uploading ? null : _pickAttachment,
+                            icon: _uploading
+                                ? const SizedBox(
+                                    width: 18,
+                                    height: 18,
+                                    child: CircularProgressIndicator(strokeWidth: 2),
+                                  )
+                                : const Icon(Icons.attach_file_rounded),
+                          ),
                           Expanded(
                             child: TextField(
                               controller: _reply,
@@ -439,18 +490,17 @@ class _AdminSupportTicketScreenState extends State<AdminSupportTicketScreen> {
                                     : 'Reply to customer…',
                                 border: const OutlineInputBorder(),
                               ),
+                              onSubmitted: (_) => _sendReply(),
                             ),
                           ),
                           const SizedBox(width: 8),
                           IconButton.filled(
-                            onPressed: _busy ? null : _sendReply,
+                            onPressed: _busy || _uploading ? null : _sendReply,
                             icon: _busy
                                 ? const SizedBox(
                                     width: 18,
                                     height: 18,
-                                    child: CircularProgressIndicator(
-                                      strokeWidth: 2,
-                                    ),
+                                    child: CircularProgressIndicator(strokeWidth: 2),
                                   )
                                 : const Icon(Icons.send_rounded),
                           ),
@@ -475,8 +525,7 @@ class _AdminSupportTicketScreenState extends State<AdminSupportTicketScreen> {
         children: [
           Text(ticket.contactName, style: AtgText.h3),
           Text(ticket.phone, style: AtgText.small),
-          if ((ticket.email ?? '').isNotEmpty)
-            Text(ticket.email!, style: AtgText.small),
+          if ((ticket.email ?? '').isNotEmpty) Text(ticket.email!, style: AtgText.small),
           Text(ticket.category, style: AtgText.small),
         ],
       ),
@@ -495,12 +544,10 @@ class _AdminSupportTicketScreenState extends State<AdminSupportTicketScreen> {
                   initialValue: _statuses.contains(_status) ? _status : 'OPEN',
                   decoration: const InputDecoration(labelText: 'Status'),
                   items: _statuses
-                      .map(
-                        (value) => DropdownMenuItem(
-                          value: value,
-                          child: Text(value.replaceAll('_', ' ')),
-                        ),
-                      )
+                      .map((value) => DropdownMenuItem(
+                            value: value,
+                            child: Text(value.replaceAll('_', ' ')),
+                          ))
                       .toList(),
                   onChanged: (value) => setState(() => _status = value ?? _status),
                 ),
@@ -508,20 +555,12 @@ class _AdminSupportTicketScreenState extends State<AdminSupportTicketScreen> {
               const SizedBox(width: 10),
               Expanded(
                 child: DropdownButtonFormField<String>(
-                  initialValue: _priorities.contains(_priority)
-                      ? _priority
-                      : 'NORMAL',
+                  initialValue: _priorities.contains(_priority) ? _priority : 'NORMAL',
                   decoration: const InputDecoration(labelText: 'Priority'),
                   items: _priorities
-                      .map(
-                        (value) => DropdownMenuItem(
-                          value: value,
-                          child: Text(value),
-                        ),
-                      )
+                      .map((value) => DropdownMenuItem(value: value, child: Text(value)))
                       .toList(),
-                  onChanged: (value) =>
-                      setState(() => _priority = value ?? _priority),
+                  onChanged: (value) => setState(() => _priority = value ?? _priority),
                 ),
               ),
             ],
@@ -531,16 +570,8 @@ class _AdminSupportTicketScreenState extends State<AdminSupportTicketScreen> {
             initialValue: _assignedAdminId,
             decoration: const InputDecoration(labelText: 'Assign administrator'),
             items: [
-              const DropdownMenuItem<int?>(
-                value: null,
-                child: Text('Unassigned'),
-              ),
-              ..._admins.map(
-                (admin) => DropdownMenuItem<int?>(
-                  value: admin.id,
-                  child: Text(admin.name),
-                ),
-              ),
+              const DropdownMenuItem<int?>(value: null, child: Text('Unassigned')),
+              ..._admins.map((admin) => DropdownMenuItem<int?>(value: admin.id, child: Text(admin.name))),
             ],
             onChanged: (value) => setState(() => _assignedAdminId = value),
           ),
@@ -548,7 +579,7 @@ class _AdminSupportTicketScreenState extends State<AdminSupportTicketScreen> {
           Align(
             alignment: Alignment.centerRight,
             child: FilledButton(
-              onPressed: _busy ? null : _saveTicket,
+              onPressed: _busy || _uploading ? null : _saveTicket,
               child: const Text('Save ticket'),
             ),
           ),
@@ -574,8 +605,11 @@ class _AdminSupportTicketScreenState extends State<AdminSupportTicketScreen> {
             '${message.authorName}${internal ? ' · INTERNAL NOTE' : ''}',
             style: AtgText.tiny,
           ),
-          const SizedBox(height: 4),
-          Text(message.text, style: AtgText.bodySmall),
+          if (message.text.isNotEmpty) ...[
+            const SizedBox(height: 4),
+            Text(message.text, style: AtgText.bodySmall),
+          ],
+          SupportAttachmentList(urls: message.attachmentUrls),
         ],
       ),
     );
@@ -595,9 +629,7 @@ class _KnowledgeEntryDialogState extends State<_KnowledgeEntryDialog> {
   final _form = GlobalKey<FormState>();
   late final _title = TextEditingController(text: widget.entry?.title ?? '');
   late final _content = TextEditingController(text: widget.entry?.content ?? '');
-  late final _keywords = TextEditingController(
-    text: widget.entry?.keywords ?? '',
-  );
+  late final _keywords = TextEditingController(text: widget.entry?.keywords ?? '');
   late String _category = widget.entry?.category ?? 'GENERAL';
   late bool _active = widget.entry?.active ?? true;
   bool _saving = false;
@@ -654,20 +686,12 @@ class _KnowledgeEntryDialogState extends State<_KnowledgeEntryDialog> {
               children: [
                 _field(_title, 'Title'),
                 DropdownButtonFormField<String>(
-                  initialValue: _categories.contains(_category)
-                      ? _category
-                      : 'GENERAL',
+                  initialValue: _categories.contains(_category) ? _category : 'GENERAL',
                   decoration: const InputDecoration(labelText: 'Category'),
                   items: _categories
-                      .map(
-                        (value) => DropdownMenuItem(
-                          value: value,
-                          child: Text(value),
-                        ),
-                      )
+                      .map((value) => DropdownMenuItem(value: value, child: Text(value)))
                       .toList(),
-                  onChanged: (value) =>
-                      setState(() => _category = value ?? 'GENERAL'),
+                  onChanged: (value) => setState(() => _category = value ?? 'GENERAL'),
                 ),
                 _field(_content, 'Approved ATG answer', maxLines: 7),
                 _field(_keywords, 'Search keywords (comma separated)'),
@@ -683,36 +707,24 @@ class _KnowledgeEntryDialogState extends State<_KnowledgeEntryDialog> {
         ),
       ),
       actions: [
-        TextButton(
-          onPressed: _saving ? null : () => Navigator.of(context).pop(),
-          child: const Text('Cancel'),
-        ),
+        TextButton(onPressed: _saving ? null : () => Navigator.of(context).pop(), child: const Text('Cancel')),
         FilledButton(
           onPressed: _saving ? null : _save,
           child: _saving
-              ? const SizedBox(
-                  width: 18,
-                  height: 18,
-                  child: CircularProgressIndicator(strokeWidth: 2),
-                )
+              ? const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2))
               : const Text('Save'),
         ),
       ],
     );
   }
 
-  Widget _field(
-    TextEditingController controller,
-    String label, {
-    int maxLines = 1,
-  }) {
+  Widget _field(TextEditingController controller, String label, {int maxLines = 1}) {
     return Padding(
       padding: const EdgeInsets.only(bottom: 10),
       child: TextFormField(
         controller: controller,
         maxLines: maxLines,
-        validator: (value) =>
-            value == null || value.trim().isEmpty ? 'Required' : null,
+        validator: (value) => value == null || value.trim().isEmpty ? 'Required' : null,
         decoration: InputDecoration(labelText: label),
       ),
     );
