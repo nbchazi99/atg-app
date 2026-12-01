@@ -920,12 +920,13 @@ class Api {
 
   Future<SupportChatResult> sendSupportMessage(
     int conversationId,
-    String text,
-  ) async {
+    String text, {
+    List<String> attachmentUrls = const [],
+  }) async {
     final data = await _send(
       'POST',
       'api/support/conversations/$conversationId/messages',
-      body: {'text': text},
+      body: {'text': text, 'attachmentUrls': attachmentUrls},
     );
     return SupportChatResult.fromJson((data as Map).cast<String, dynamic>());
   }
@@ -968,12 +969,13 @@ class Api {
 
   Future<SupportMessage> sendSupportTicketMessage(
     int ticketId,
-    String text,
-  ) async {
+    String text, {
+    List<String> attachmentUrls = const [],
+  }) async {
     final data = await _send(
       'POST',
       'api/support/tickets/$ticketId/messages',
-      body: {'text': text},
+      body: {'text': text, 'attachmentUrls': attachmentUrls},
     );
     return SupportMessage.fromJson((data as Map).cast<String, dynamic>());
   }
@@ -1017,11 +1019,16 @@ class Api {
     int ticketId,
     String text, {
     bool internalNote = false,
+    List<String> attachmentUrls = const [],
   }) async {
     final data = await _send(
       'POST',
       'api/admin/support/tickets/$ticketId/messages',
-      body: {'text': text, 'internalNote': internalNote},
+      body: {
+        'text': text,
+        'internalNote': internalNote,
+        'attachmentUrls': attachmentUrls,
+      },
     );
     return SupportMessage.fromJson((data as Map).cast<String, dynamic>());
   }

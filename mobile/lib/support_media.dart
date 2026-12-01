@@ -20,7 +20,8 @@ import 'theme.dart';
 /// Keeping this separate from the room-upload API ensures support access is
 /// authorized against the relevant conversation or ticket.
 class SupportMediaApi {
-  SupportMediaApi(this.session);
+  SupportMediaApi(this.session, {http.Client? client})
+    : _client = client ?? http.Client();
 
   static const _maxBytes = 80 * 1024 * 1024;
   static const _mimeTypes = <String, String>{
@@ -50,7 +51,7 @@ class SupportMediaApi {
   };
 
   final Session session;
-  final http.Client _client = http.Client();
+  final http.Client _client;
 
   Future<String> uploadConversationAttachment(
     int conversationId,
@@ -105,7 +106,9 @@ class SupportMediaApi {
             contentType: MediaType.parse(mime),
           ),
         );
-      final streamed = await request.send().timeout(const Duration(minutes: 15));
+      final streamed = await _client
+          .send(request)
+          .timeout(const Duration(minutes: 15));
       final response = await http.Response.fromStream(streamed);
       return _parseUploadResponse(response.statusCode, response.body);
     } on ApiException {
@@ -254,7 +257,9 @@ class _SupportAttachment extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final path = Uri.tryParse(url)?.path.toLowerCase() ?? url.toLowerCase();
-    final extension = path.contains('.') ? path.substring(path.lastIndexOf('.')) : '';
+    final extension = path.contains('.')
+        ? path.substring(path.lastIndexOf('.'))
+        : '';
     final isImage = const {'.jpg', '.jpeg', '.png', '.webp', '.gif'}
         .contains(extension);
     if (isImage) {
@@ -277,17 +282,13 @@ class _SupportAttachment extends StatelessWidget {
   }
 
   Widget _fileButton(BuildContext context) => OutlinedButton.icon(
-        onPressed: () => _open(context),
-        icon: const Icon(Icons.attach_file_rounded, size: 18),
-        label: ConstrainedBox(
-          constraints: const BoxConstraints(maxWidth: 210),
-          child: Text(
-            _filename,
-            overflow: TextOverflow.ellipsis,
-            maxLines: 1,
-          ),
-        ),
-      );
+    onPressed: () => _open(context),
+    icon: const Icon(Icons.attach_file_rounded, size: 18),
+    label: ConstrainedBox(
+      constraints: const BoxConstraints(maxWidth: 210),
+      child: Text(_filename, overflow: TextOverflow.ellipsis, maxLines: 1),
+    ),
+  );
 
   String get _filename {
     final segments = Uri.tryParse(url)?.pathSegments ?? const <String>[];
