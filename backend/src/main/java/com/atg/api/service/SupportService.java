@@ -6,12 +6,12 @@ import com.atg.api.model.SupportMessage;
 import com.atg.api.model.SupportTicket;
 import com.atg.api.model.User;
 import com.atg.api.realtime.RealtimeHub;
+import com.atg.api.repo.PushTokenRepository;
 import com.atg.api.repo.SupportConversationRepository;
 import com.atg.api.repo.SupportKnowledgeRepository;
 import com.atg.api.repo.SupportMessageRepository;
 import com.atg.api.repo.SupportTicketRepository;
 import com.atg.api.repo.UserRepository;
-import com.atg.api.repo.PushTokenRepository;
 import com.atg.api.web.SupportDtos;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.http.HttpStatus;
@@ -52,7 +52,7 @@ public class SupportService {
     private final RealtimeHub realtime;
     private final PushTokenRepository pushTokens;
     private final PushService push;
-    private final String storageBucket;
+    private final String baseUrl;
 
     public SupportService(
             SupportConversationRepository conversations,
@@ -65,7 +65,7 @@ public class SupportService {
             RealtimeHub realtime,
             PushTokenRepository pushTokens,
             PushService push,
-            @Value("${FIREBASE_STORAGE_BUCKET:atg-app-6908e.firebasestorage.app}") String storageBucket) {
+            @Value("${app.base-url:http://localhost:8080}") String baseUrl) {
         this.conversations = conversations;
         this.tickets = tickets;
         this.messages = messages;
@@ -76,7 +76,7 @@ public class SupportService {
         this.realtime = realtime;
         this.pushTokens = pushTokens;
         this.push = push;
-        this.storageBucket = storageBucket;
+        this.baseUrl = baseUrl == null ? "" : baseUrl.trim().replaceAll("/+", "");
     }
 
     public SupportConversation createConversation(User user) {
@@ -135,9 +135,7 @@ public class SupportService {
                 new ArrayList<>(messages.findByConversationIdOrderByCreatedAtAsc(conversationId));
         history.add(userMessage);
         SupportDtos.AiReply answer = ai.answer(
-                history.stream()
-                        .filter(row -> !row.isInternalNote())
-                        .toList(),
+                history.stream().filter(row -> !row.isInternalNote()).toList(),
                 knowledgeService.findRelevant(text));
 
         messages.save(userMessage);
@@ -195,7 +193,6 @@ public class SupportService {
         conversation.setUpdatedAt(now());
         conversations.save(conversation);
         publishChange(conversation, "ticket-created");
-        notifyTicketCreated(saved);
         notifyTicketCreated(saved);
         return saved;
     }
@@ -267,13 +264,9 @@ public class SupportService {
         return ticket;
     }
 
-    public List<SupportTicket> adminTickets() {
-        return tickets.findAllByUpdatedAtDesc();
-    }
+    public List<SupportTicket> adminTickets() { return tickets.findAllByUpdatedAtDesc(); }
 
-    public SupportTicket adminTicket(Long id) {
-        return requireTicket(id);
-    }
+    public SupportTicket adminTicket(Long id) { return requireTicket(id); }
 
     public List<SupportMessage> adminTicketMessages(SupportTicket ticket) {
         return messages.findByConversationIdOrderByCreatedAtAsc(ticket.getConversationId());
@@ -337,6 +330,8 @@ public class SupportService {
                 || ticket.getStatus() == SupportTicket.Status.CLOSED) {
             throw new ResponseStatusException(HttpStatus.CONFLICT, "Reopen the ticket before replying.");
         }
+        validateAttachments(request.attachmentUrls());
+
         SupportMessage message = new SupportMessage();
         message.setConversationId(ticket.getConversationId());
         message.setTicketId(ticket.getId());
@@ -345,6 +340,7 @@ public class SupportService {
         message.setAuthorType(SupportMessage.AuthorType.ADMIN);
         message.setText(request.text().trim());
         message.setInternalNote(request.internalNote());
+        message.setAttachmentUrls(copyAttachments(request.attachmentUrls()));
         messages.save(message);
         if (!request.internalNote()) {
             ticket.setStatus(SupportTicket.Status.WAITING_FOR_USER);
@@ -362,9 +358,7 @@ public class SupportService {
         return message;
     }
 
-    public List<SupportKnowledgeEntry> knowledgeEntries() {
-        return knowledge.findAll();
-    }
+    public List<SupportKnowledgeEntry> knowledgeEntries() { return knowledge.findAll(); }
 
     public SupportKnowledgeEntry saveKnowledgeEntry(
             Long id, SupportDtos.KnowledgeEntryReq request, User admin) {
@@ -406,6 +400,10 @@ public class SupportService {
     public void validateUserConversationAttachment(Long conversationId, User user) {
         SupportConversation conversation = requireConversation(conversationId);
         requireConversationAccess(conversation, user, null);
+    }
+
+    public void validateTicketAttachment(Long ticketId, User user, String guestToken) {
+        requireTicketAccess(requireTicket(ticketId), user, guestToken);
     }
 
     private SupportTicket createEscalationTicket(
@@ -457,22 +455,40 @@ public class SupportService {
 
     private void validateAttachments(List<String> urls) {
         if (urls == null || urls.isEmpty()) return;
-        if (urls.size() > 5) throw new ResponseStatusException(
-                HttpStatus.BAD_REQUEST, "A message can include up to five attachments.");
-        String expectedPrefix = "/v0/b/" + storageBucket + "/o/support-attachments%2F";
+        if (urls.size() > 5) {
+            throw new ResponseStatusException(
+                    HttpStatus.BAD_REQUEST, "A message can include up to five attachments.");
+        }
+        URI base;
+        try {
+            base = URI.create(baseUrl);
+        } catch (IllegalArgumentException error) {
+            throw new ResponseStatusException(
+                    HttpStatus.INTERNAL_SERVER_ERROR, "The VPS base URL is invalid.");
+        }
+        String basePath = base.getRawPath() == null ? "" : base.getRawPath().replaceAll("/+$", "");
+        String prefix = (basePath.isEmpty() ? "" : basePath) + "/uploads/support-attachments/";
+        if (!prefix.startsWith("/")) prefix = "/" + prefix;
+
         for (String value : urls) {
             try {
                 URI uri = URI.create(value);
-                if (!"https".equalsIgnoreCase(uri.getScheme())
-                        || !"firebasestorage.googleapis.com".equalsIgnoreCase(uri.getHost())
+                if (value.length() > 2048
+                        || uri.getRawQuery() != null
+                        || uri.getRawFragment() != null
+                        || uri.getHost() == null
+                        || !uri.getScheme().equalsIgnoreCase(base.getScheme())
+                        || !uri.getHost().equalsIgnoreCase(base.getHost())
+                        || uri.getPort() != base.getPort()
                         || uri.getRawPath() == null
-                        || !uri.getRawPath().startsWith(expectedPrefix)
-                        || value.length() > 2048) {
+                        || !uri.getRawPath().startsWith(prefix)
+                        || uri.getRawPath().length() == prefix.length()) {
                     throw new IllegalArgumentException();
                 }
-            } catch (IllegalArgumentException error) {
+            } catch (IllegalArgumentException | NullPointerException error) {
                 throw new ResponseStatusException(
-                        HttpStatus.BAD_REQUEST, "Attachment URL is not a valid ATG support upload.");
+                        HttpStatus.BAD_REQUEST,
+                        "Attachment URL is not a valid ATG support upload.");
             }
         }
     }
@@ -482,11 +498,8 @@ public class SupportService {
     }
 
     private static SupportTicket.Priority parsePriority(String value) {
-        try {
-            return SupportTicket.Priority.valueOf(value.toUpperCase(Locale.ROOT));
-        } catch (IllegalArgumentException | NullPointerException error) {
-            return SupportTicket.Priority.NORMAL;
-        }
+        try { return SupportTicket.Priority.valueOf(value.toUpperCase(Locale.ROOT)); }
+        catch (IllegalArgumentException | NullPointerException error) { return SupportTicket.Priority.NORMAL; }
     }
 
     private static String normalizeCategory(String value) {
@@ -546,8 +559,7 @@ public class SupportService {
     }
 
     private void publishChange(SupportConversation conversation, String kind) {
-        Map<String, Object> event = java.util.Map.of(
-                "conversationId", conversation.getId(), "kind", kind);
+        Map<String, Object> event = Map.of("conversationId", conversation.getId(), "kind", kind);
         realtime.publish(RealtimeHub.SUPPORT, event);
         if (conversation.getUserId() != null) {
             realtime.publish(RealtimeHub.supportScope(conversation.getUserId()), event);
@@ -564,7 +576,6 @@ public class SupportService {
             push.sendToTokens(adminTokens, "New ATG support ticket",
                     ticket.getTicketNumber() + " - " + ticket.getSubject());
         } catch (RuntimeException error) {
-            // Ticket persistence is authoritative; push delivery is best effort.
         }
     }
 
@@ -576,7 +587,6 @@ public class SupportService {
                     .toList();
             push.sendToTokens(tokens, title, body);
         } catch (RuntimeException error) {
-            // Ticket persistence is authoritative; push delivery is best effort.
         }
     }
 
