@@ -6,6 +6,8 @@ import com.atg.api.realtime.RealtimeHub;
 import com.atg.api.repo.*;
 import com.atg.api.service.PushService;
 import com.atg.api.service.WalletService;
+import com.fasterxml.jackson.core.type.TypeReference;
+import com.fasterxml.jackson.databind.ObjectMapper;
 import jakarta.validation.Valid;
 import org.springframework.http.HttpStatus;
 import org.springframework.security.crypto.password.PasswordEncoder;
@@ -14,6 +16,7 @@ import org.springframework.web.server.ResponseStatusException;
 
 import java.time.LocalDateTime;
 import java.time.ZoneOffset;
+import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
@@ -40,6 +43,7 @@ public class AdminController extends BaseController {
     private final JwtService jwt;
     private final PasswordEncoder encoder;
     private final PushService push;
+    private final ObjectMapper objectMapper;
 
     public AdminController(UserRepository users, WalletService wallet,
                            WalletTransactionRepository transactions, DepositRequestRepository deposits,
@@ -48,7 +52,7 @@ public class AdminController extends BaseController {
                            RoomMessageRepository roomMessages,
                            CourseRepository courses, LessonRepository lessons,
                            RealtimeHub realtime, JwtService jwt, PasswordEncoder encoder,
-                           PushService push) {
+                           PushService push, ObjectMapper objectMapper) {
         super(users);
         this.wallet = wallet;
         this.transactions = transactions;
@@ -64,6 +68,7 @@ public class AdminController extends BaseController {
         this.jwt = jwt;
         this.encoder = encoder;
         this.push = push;
+        this.objectMapper = objectMapper;
     }
 
     @PutMapping("/account")
@@ -128,12 +133,39 @@ public class AdminController extends BaseController {
 
     @GetMapping("/requests")
     public Map<String, Object> requests() {
+        Map<Long, String> userNames = new HashMap<>();
+        users.findAll().forEach(user -> userNames.put(user.getId(), user.getName()));
+
         Map<String, Object> res = new LinkedHashMap<>();
-        res.put("deposits", deposits.findAllByOrderByCreatedAtDesc());
-        res.put("withdrawals", withdrawals.findAllByOrderByCreatedAtDesc());
-        res.put("purchases", purchases.findAllByOrderByCreatedAtDesc());
+        res.put("deposits", deposits.findAllByOrderByCreatedAtDesc().stream()
+                .map(request -> requestWithUserName(request, request.getUserId(), userNames)).toList());
+        res.put("withdrawals", withdrawals.findAllByOrderByCreatedAtDesc().stream()
+                .map(request -> requestWithUserName(request, request.getUserId(), userNames)).toList());
+        res.put("purchases", purchases.findAllByOrderByCreatedAtDesc().stream()
+                .map(request -> requestWithUserName(request, request.getUserId(), userNames)).toList());
         res.put("transactions", transactions.findAll());
         return res;
+    }
+
+    private Map<String, Object> requestWithUserName(Object request, Long userId, Map<Long, String> userNames) {
+        String userName = userNames.getOrDefault(userId, "Unknown client");
+        Map<String, Object> data = objectMapper.convertValue(request, new TypeReference<>() {});
+        data.put("userName", userName);
+
+        // The mobile admin UI already renders these fields in each request title.
+        if (request instanceof DepositRequest deposit) {
+            data.put("broker", userName + " · " + deposit.getBroker());
+        } else if (request instanceof WithdrawalRequest withdrawal) {
+            data.put("payout", userName + " · " + withdrawal.getPayout());
+        } else if (request instanceof PurchaseRequest purchase) {
+            String type = switch (purchase.getType()) {
+                case COURSE -> "Course";
+                case VIP_DERIV -> "Deriv VIP";
+                case VIP_WELTRADE -> "Weltrade VIP";
+            };
+            data.put("type", type + " · " + userName);
+        }
+        return data;
     }
 
     @PostMapping("/deposits/{id}/decide")
