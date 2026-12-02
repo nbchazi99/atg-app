@@ -63,6 +63,7 @@ public class RoomController extends BaseController {
             m.put("unreadCount", r.getUnreadCount());
             m.put("lastActivityAt", canAccess ? r.getLastActivityAt() : null);
             m.put("locked", !canAccess);
+            m.put("open", r.isOpen());
             m.put("requiredMembership", MembershipAccess.requiredForRoom(r));
             return m;
         }).toList();
@@ -124,6 +125,9 @@ public class RoomController extends BaseController {
                 .orElseThrow(() -> new ResponseStatusException(
                         HttpStatus.INTERNAL_SERVER_ERROR, "Community room could not be created"));
         MembershipAccess.requireAccess(user, MembershipAccess.requiredForRoom(room), room.getName());
+        if (!room.isOpen() && user.getRole() != User.Role.ADMIN) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT, "This room is closed");
+        }
         return createThread(room, user, req);
     }
 
@@ -176,6 +180,9 @@ public class RoomController extends BaseController {
                             @Valid @RequestBody Dtos.MessageReq req) {
         User user = me();
         Room room = requireAccessibleRoom(id, user);
+        if (!room.isOpen() && user.getRole() != User.Role.ADMIN) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT, "This room is closed");
+        }
         if (threadId != null && !requireThread(id, threadId).isOpen()) {
             throw new ResponseStatusException(HttpStatus.CONFLICT, "This conversation is closed");
         }
@@ -197,6 +204,9 @@ public class RoomController extends BaseController {
         Room room = rooms.findById(roomId)
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Room not found"));
         MembershipAccess.requireAccess(user, MembershipAccess.requiredForRoom(room), room.getName());
+        if (!room.isOpen() && user.getRole() != User.Role.ADMIN) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT, "This room is closed");
+        }
         return room;
     }
 
