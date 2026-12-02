@@ -72,10 +72,10 @@ public class PushService {
     /** Send a sound-enabled chat alert only to other users allowed to access this room. */
     public void notifyNewRoomMessage(Room room, User author, RoomMessage message) {
         try {
+            String requiredMembership = MembershipAccess.requiredForRoom(room);
             List<String> recipientTokens = users.findAll().stream()
                     .filter(user -> !Objects.equals(user.getId(), author.getId()))
-                    .filter(user -> MembershipAccess.canAccess(
-                            user, MembershipAccess.requiredForRoom(room)))
+                    .filter(user -> canReceiveRoomMessage(user, requiredMembership))
                     .flatMap(user -> tokens.findByUserId(user.getId()).stream())
                     .map(PushToken::getToken)
                     .filter(token -> token != null && !token.isBlank())
@@ -98,6 +98,14 @@ public class PushService {
             // A push failure must never roll back an already-saved chat message.
             log.warn("Could not dispatch chat push for room {}", room.getId(), error);
         }
+    }
+
+    private static boolean canReceiveRoomMessage(User user, String requiredMembership) {
+        // Community rooms are open to every user. VIP notifications must go only
+        // to members of that exact floor, not admins or members of another VIP floor.
+        return requiredMembership == null
+                || (user.getMembership() != null
+                && requiredMembership.equals(user.getMembership().name()));
     }
 
     private static boolean canReceiveSignal(User user, String audience) {
