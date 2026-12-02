@@ -82,6 +82,8 @@ public final class Dtos {
 
     public record RoomReq(@NotBlank String name, String description) {}
 
+    public record RoomStateReq(boolean open) {}
+
     public record DecisionReq(boolean approve, String note) {}
 
     public record CompleteReq(@NotNull Long lessonId) {}
