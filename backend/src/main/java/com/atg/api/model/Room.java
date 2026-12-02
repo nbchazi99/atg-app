@@ -12,6 +12,8 @@ public class Room {
     private String preview;
     private int unreadCount = 0;
     private LocalDateTime lastActivityAt = LocalDateTime.now(ZoneOffset.UTC);
+    // Treat rooms created before this flag existed as open.
+    private Boolean open = true;
 
     public Long getId() { return id; }
     public void setId(Long id) { this.id = id; }
@@ -25,4 +27,6 @@ public class Room {
     public void setUnreadCount(int unreadCount) { this.unreadCount = unreadCount; }
     public LocalDateTime getLastActivityAt() { return lastActivityAt; }
     public void setLastActivityAt(LocalDateTime lastActivityAt) { this.lastActivityAt = lastActivityAt; }
+    public boolean isOpen() { return open == null || open; }
+    public void setOpen(boolean open) { this.open = open; }
 }
