@@ -763,25 +763,29 @@ class _Bubble extends StatelessWidget {
   Widget _buildAttachment(String url) {
     final kind = _attachmentKind(url, message.attachmentType);
     if (kind == 'image') {
-      return ClipRRect(
-        borderRadius: BorderRadius.circular(9),
-        child: ConstrainedBox(
-          constraints: const BoxConstraints(maxWidth: 260, maxHeight: 260),
-          child: Image.network(
-            mediaUrl(url),
-            fit: BoxFit.contain,
-            loadingBuilder: (context, child, progress) {
-              if (progress == null) return child;
-              return const SizedBox(
+      return GestureDetector(
+        behavior: HitTestBehavior.opaque,
+        onTap: () => _showImagePreview(context: null, url: url),
+        child: ClipRRect(
+          borderRadius: BorderRadius.circular(9),
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 260, maxHeight: 260),
+            child: Image.network(
+              mediaUrl(url),
+              fit: BoxFit.contain,
+              loadingBuilder: (context, child, progress) {
+                if (progress == null) return child;
+                return const SizedBox(
+                  width: 220,
+                  height: 140,
+                  child: Center(child: CircularProgressIndicator(strokeWidth: 2)),
+                );
+              },
+              errorBuilder: (context, error, stackTrace) => const SizedBox(
                 width: 220,
-                height: 140,
-                child: Center(child: CircularProgressIndicator(strokeWidth: 2)),
-              );
-            },
-            errorBuilder: (context, error, stackTrace) => const SizedBox(
-              width: 220,
-              height: 80,
-              child: Center(child: Text('Image could not be loaded')),
+                height: 80,
+                child: Center(child: Text('Image could not be loaded')),
+              ),
             ),
           ),
         ),
@@ -851,4 +855,49 @@ String _attachmentName(String url) {
   final uri = Uri.tryParse(url);
   final segments = uri?.pathSegments ?? const <String>[];
   return segments.isEmpty ? 'Attachment' : segments.last;
+}
+
+Future<void> _showImagePreview({required BuildContext? context, required String url}) async {
+  if (context == null || !context.mounted) return;
+  await showDialog<void>(
+    context: context,
+    barrierColor: Colors.black87,
+    builder: (dialogContext) => Dialog.fullscreen(
+      backgroundColor: Colors.black,
+      child: Stack(
+        children: [
+          Positioned.fill(
+            child: InteractiveViewer(
+              minScale: 0.7,
+              maxScale: 5,
+              child: Center(
+                child: Image.network(
+                  mediaUrl(url),
+                  fit: BoxFit.contain,
+                  errorBuilder: (context, error, stackTrace) => const Padding(
+                    padding: EdgeInsets.all(24),
+                    child: Text(
+                      'This image could not be loaded.',
+                      textAlign: TextAlign.center,
+                      style: TextStyle(color: Colors.white),
+                    ),
+                  ),
+                ),
+              ),
+            ),
+          ),
+          SafeArea(
+            child: Align(
+              alignment: Alignment.topRight,
+              child: IconButton(
+                tooltip: 'Close image preview',
+                onPressed: () => Navigator.of(dialogContext).pop(),
+                icon: const Icon(Icons.close_rounded, color: Colors.white),
+              ),
+            ),
+          ),
+        ],
+      ),
+    ),
+  );
 }
