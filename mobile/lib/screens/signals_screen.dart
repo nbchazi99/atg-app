@@ -18,8 +18,12 @@ class SignalsScreen extends StatefulWidget {
 }
 
 class _SignalsScreenState extends State<SignalsScreen> {
-  static const _filters = ['LIVE', 'CLOSED'];
-  static const _labels = ['Live', 'Closed'];
+  static const _filters = [
+    (label: 'Open', status: 'LIVE', audience: 'OPEN FLOOR'),
+    (label: 'Weltrade VIP', status: 'LIVE', audience: 'WELTRADE VIP'),
+    (label: 'Deriv VIP', status: 'LIVE', audience: 'DERIV VIP'),
+    (label: 'Closed', status: 'CLOSED', audience: null),
+  ];
 
   int _filter = 0;
   List<Signal> _items = const [];
@@ -49,8 +53,18 @@ class _SignalsScreenState extends State<SignalsScreen> {
     final request = ++_request;
     setState(() => _loading = true);
     try {
-      final items = await api.signals(status: _filters[_filter]);
+      final filter = _filters[_filter];
+      final signals = await api.signals(status: filter.status);
       if (!mounted || request != _request) return;
+      final audience = filter.audience;
+      final items = audience == null
+          ? signals
+          : signals
+                .where(
+                  (signal) =>
+                      signal.roomLabel.trim().toUpperCase() == audience,
+                )
+                .toList();
       setState(() {
         _items = items;
         _loading = false;
@@ -82,16 +96,25 @@ class _SignalsScreenState extends State<SignalsScreen> {
               onBell: () => notifyAllCaughtUp(context),
               onAvatar: _openProfile,
             ),
-            Padding(
-              padding: const EdgeInsets.fromLTRB(16, 10, 16, 4),
-              child: AtgChipRow(
-                labels: _labels,
-                selected: _filter,
-                onSelected: (index) {
-                  if (index == _filter) return;
-                  setState(() => _filter = index);
-                  _load();
-                },
+            SizedBox(
+              height: 54,
+              child: ListView.separated(
+                scrollDirection: Axis.horizontal,
+                padding: const EdgeInsets.fromLTRB(16, 6, 16, 4),
+                itemCount: _filters.length,
+                separatorBuilder: (_, _) => const SizedBox(width: 8),
+                itemBuilder: (context, index) => SizedBox(
+                  width: index == 0 || index == 3 ? 82 : 116,
+                  child: AtgChip(
+                    label: _filters[index].label,
+                    selected: _filter == index,
+                    onTap: () {
+                      if (index == _filter) return;
+                      setState(() => _filter = index);
+                      _load();
+                    },
+                  ),
+                ),
               ),
             ),
             Expanded(
