@@ -101,7 +101,7 @@ public class PushService {
     }
 
     private static boolean canReceiveSignal(User user, String audience) {
-        if (user.getRole() == User.Role.ADMIN || OPEN_FLOOR.equalsIgnoreCase(audience)) return true;
+        if (OPEN_FLOOR.equalsIgnoreCase(audience)) return true;
         if (DERIV_VIP.equalsIgnoreCase(audience)) {
             return user.getMembership() == User.Membership.DERIV_VIP;
         }
