@@ -162,7 +162,7 @@ class _SignalsScreenState extends State<SignalsScreen> {
                             child: Column(
                               crossAxisAlignment: CrossAxisAlignment.start,
                               children: [
-                                const Icon(
+                                Icon(
                                   Icons.lock_outline_rounded,
                                   color: AtgColors.gold,
                                   size: 28,
@@ -174,7 +174,7 @@ class _SignalsScreenState extends State<SignalsScreen> {
                                 ),
                                 const SizedBox(height: 8),
                                 const Text(
-                                  'Choose the matching VIP membership in your profile, pay the membership fee, and upload your payment screenshot. The signals unlock after an administrator reviews and approves your proof.',
+                                  'Choose the matching VIP membership in your profile, pay the membership fee, and upload your payment screenshot. The signals unlock after an administrator review.',
                                   style: AtgText.bodySmall,
                                 ),
                                 const SizedBox(height: 16),
