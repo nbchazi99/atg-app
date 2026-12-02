@@ -10,6 +10,7 @@ import '../realtime.dart';
 import '../responsive.dart';
 import '../theme.dart';
 import '../widgets.dart';
+import '../widgets/admin_request_proof_preview.dart';
 import 'admin_support_screen.dart';
 
 class AdminScreen extends StatefulWidget {
@@ -211,6 +212,7 @@ class _AdminScreenState extends State<AdminScreen> {
               '${_safe(w.sourceType)} · ${_safe(w.mobile)} · receive ${money(w.receive)}',
           amount: w.amount,
           status: w.status,
+          proofUrl: w.proofUrl,
         ),
       );
     }
@@ -224,6 +226,7 @@ class _AdminScreenState extends State<AdminScreen> {
               'Reference P-${p.id}${p.courseId == null ? '' : ' · Course ${p.courseId}'}',
           amount: p.amount,
           status: p.status,
+          proofUrl: p.proofUrl,
         ),
       );
     }
@@ -721,6 +724,8 @@ class _AdminScreenState extends State<AdminScreen> {
                     overflow: TextOverflow.ellipsis,
                     style: AtgText.small,
                   ),
+                  if (row.proofUrl != null && row.proofUrl!.trim().isNotEmpty)
+                    AdminRequestProofPreview(imageUrl: row.proofUrl!),
                   const SizedBox(height: 10),
                   Row(
                     children: [
@@ -1419,6 +1424,7 @@ class _AdminRequest {
     required this.meta,
     required this.amount,
     required this.status,
+    this.proofUrl,
   });
 
   final String kind;
@@ -1427,6 +1433,7 @@ class _AdminRequest {
   final String meta;
   final double amount;
   final String status;
+  final String? proofUrl;
 }
 
 class _SignalFormSheet extends StatefulWidget {
@@ -1536,24 +1543,10 @@ class _SignalFormSheetState extends State<_SignalFormSheet> {
           const SectionLabel('STATUS'),
           const SizedBox(height: 8),
           AtgChipRow(
-            labels: const ['LIVE', 'CLOSED',],
-            selected: const [
-              'LIVE',
-              'CLOSED',
-            ].indexOf(_roomLabel),
-            onSelected: (index) => setState(
-              () => _roomLabel = const [
-                'LIVE',
-                'CLOSED',
-              ][index],
-            ),
-          ),
-          const Padding(
-            padding: EdgeInsets.only(top: 6),
-            child: Text(
-              'LIVE SIGNALS , or OPEN/CLOSED.',
-              style: AtgText.small,
-            ),
+            labels: const ['LIVE', 'CLOSED'],
+            selected: _status == 'LIVE' ? 0 : 1,
+            onSelected: (index) =>
+                setState(() => _status = index == 0 ? 'LIVE' : 'CLOSED'),
           ),
           const SizedBox(height: 14),
           const SectionLabel('SIDE'),
@@ -1568,15 +1561,18 @@ class _SignalFormSheetState extends State<_SignalFormSheet> {
           const SectionLabel('SIGNAL AUDIENCE'),
           const SizedBox(height: 8),
           AtgChipRow(
-            labels: const ['OPEN', 'WELTRADE VIP', 'DERIV VIP', 'Closed'],
+            labels: const ['OPEN FLOOR', 'WELTRADE VIP', 'DERIV VIP'],
             selected: const [
               'OPEN FLOOR',
               'WELTRADE VIP',
               'DERIV VIP',
-              'CLOSED',
-            ].indexOf(_status),
+            ].indexOf(_roomLabel),
             onSelected: (index) => setState(
-              () => _SIGNAL AUDIENCE = const ['OPEN FLOOR', 'WELTRADE VIP', 'DERIV VIP', 'CLOSED'][index],
+              () => _roomLabel = const [
+                'OPEN FLOOR',
+                'WELTRADE VIP',
+                'DERIV VIP',
+              ][index],
             ),
           ),
           const SizedBox(height: 14),
@@ -1823,28 +1819,9 @@ class _CourseFormSheetState extends State<_CourseFormSheet> {
       final file = await FilePicker.pickFile(
         type: FileType.custom,
         allowedExtensions: const [
-          'jpg',
-          'jpeg',
-          'png',
-          'webp',
-          'gif',
-          'mp4',
-          'webm',
-          'mov',
-          'm4v',
-          'pdf',
-          'doc',
-          'docx',
-          'xls',
-          'xlsx',
-          'ppt',
-          'pptx',
-          'mp3',
-          'wav',
-          'm4a',
-          'aac',
-          'ogg',
-          'flac',
+          'jpg', 'jpeg', 'png', 'webp', 'gif', 'mp4', 'webm', 'mov',
+          'm4v', 'pdf', 'doc', 'docx', 'xls', 'xlsx', 'ppt', 'pptx',
+          'mp3', 'wav', 'm4a', 'aac', 'ogg', 'flac',
         ],
       );
       if (file == null || !mounted) return;
