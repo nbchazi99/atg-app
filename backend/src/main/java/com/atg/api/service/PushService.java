@@ -72,10 +72,10 @@ public class PushService {
     /** Send a sound-enabled chat alert only to other users allowed to access this room. */
     public void notifyNewRoomMessage(Room room, User author, RoomMessage message) {
         try {
+            String requiredMembership = MembershipAccess.requiredForRoom(room);
             List<String> recipientTokens = users.findAll().stream()
                     .filter(user -> !Objects.equals(user.getId(), author.getId()))
-                    .filter(user -> MembershipAccess.canAccess(
-                            user, MembershipAccess.requiredForRoom(room)))
+                    .filter(user -> canReceiveRoomMessage(user, requiredMembership))
                     .flatMap(user -> tokens.findByUserId(user.getId()).stream())
                     .map(PushToken::getToken)
                     .filter(token -> token != null && !token.isBlank())
@@ -100,8 +100,16 @@ public class PushService {
         }
     }
 
+    private static boolean canReceiveRoomMessage(User user, String requiredMembership) {
+        // Community rooms are open to every user. VIP notifications must go only
+        // to members of that exact floor, not admins or members of another VIP floor.
+        return requiredMembership == null
+                || (user.getMembership() != null
+                && requiredMembership.equals(user.getMembership().name()));
+    }
+
     private static boolean canReceiveSignal(User user, String audience) {
-        if (user.getRole() == User.Role.ADMIN || OPEN_FLOOR.equalsIgnoreCase(audience)) return true;
+        if (OPEN_FLOOR.equalsIgnoreCase(audience)) return true;
         if (DERIV_VIP.equalsIgnoreCase(audience)) {
             return user.getMembership() == User.Membership.DERIV_VIP;
         }
