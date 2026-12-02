@@ -2,8 +2,8 @@ import 'dart:async';
 
 import 'package:audioplayers/audioplayers.dart';
 import 'package:file_picker/file_picker.dart';
-import 'package:flutter/material.dart';
 import 'package:flutter/foundation.dart';
+import 'package:flutter/material.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:path_provider/path_provider.dart';
 import 'package:record/record.dart';
@@ -47,7 +47,6 @@ class _RoomChatScreenState extends State<RoomChatScreen> {
   final _focus = FocusNode();
   final _recorder = AudioRecorder();
   final _audioPlayer = AudioPlayer();
-
   List<RoomMessage> _messages = const [];
   bool _loading = true;
   bool _sending = false;
@@ -71,10 +70,8 @@ class _RoomChatScreenState extends State<RoomChatScreen> {
     _audioCompleteSubscription = _audioPlayer.onPlayerComplete.listen((_) {
       if (mounted) setState(() => _playingAudioUrl = null);
     });
-    _unbind = realtime.bind({
-      AtgScope.room(widget.roomId),
-      AtgScope.rooms,
-    }, () => _load(silent: true));
+    _unbind = realtime.bind({AtgScope.room(widget.roomId), AtgScope.rooms},
+        () => _load(silent: true));
     _fallbackPoll = Timer.periodic(const Duration(seconds: 5), (_) {
       if (!realtime.connected.value) unawaited(_load(silent: true));
     });
@@ -101,15 +98,10 @@ class _RoomChatScreenState extends State<RoomChatScreen> {
     }
     _fetching = true;
     try {
-      final messages = await api.messages(
-        widget.roomId,
-        threadId: widget.threadId,
-      );
+      final messages = await api.messages(widget.roomId, threadId: widget.threadId);
       if (!mounted) return;
-      final changed =
-          messages.length != _messages.length ||
-          (messages.isNotEmpty &&
-              _messages.isNotEmpty &&
+      final changed = messages.length != _messages.length ||
+          (messages.isNotEmpty && _messages.isNotEmpty &&
               messages.last.id != _messages.last.id);
       setState(() {
         _messages = messages;
@@ -119,9 +111,7 @@ class _RoomChatScreenState extends State<RoomChatScreen> {
       if (!silent || changed) _scrollToEnd();
     } on ApiException catch (e) {
       if (!mounted) return;
-      if (e.status == 403) {
-        _unbind?.call();
-      }
+      if (e.status == 403) _unbind?.call();
       if (!silent || _messages.isEmpty || e.status == 403) {
         setState(() {
           _error = e.message;
@@ -133,8 +123,7 @@ class _RoomChatScreenState extends State<RoomChatScreen> {
       debugPrint('Could not load room messages: $error\n$stackTrace');
       if (!mounted || (silent && _messages.isNotEmpty)) return;
       setState(() {
-        _error =
-            'Could not load messages. Check your connection and try again.';
+        _error = 'Could not load messages. Check your connection and try again.';
         _forbidden = false;
         _loading = false;
       });
@@ -159,38 +148,27 @@ class _RoomChatScreenState extends State<RoomChatScreen> {
   void _scrollToEnd() {
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!mounted || !_scroll.hasClients) return;
-      _scroll.animateTo(
-        _scroll.position.maxScrollExtent,
-        duration: const Duration(milliseconds: 220),
-        curve: Curves.easeOut,
-      );
+      _scroll.animateTo(_scroll.position.maxScrollExtent,
+          duration: const Duration(milliseconds: 220), curve: Curves.easeOut);
     });
   }
 
   Future<void> _send({String? attachmentUrl, String? attachmentType}) async {
     final text = _input.text.trim();
-    if ((text.isEmpty && attachmentUrl == null) || _sending || !_threadOpen) {
-      return;
-    }
+    if ((text.isEmpty && attachmentUrl == null) || _sending || !_threadOpen) return;
     setState(() => _sending = true);
     try {
-      final message = await api.sendMessage(
-        widget.roomId,
-        text,
-        threadId: widget.threadId,
-        attachmentUrl: attachmentUrl,
-        attachmentType: attachmentType,
-      );
+      final message = await api.sendMessage(widget.roomId, text,
+          threadId: widget.threadId,
+          attachmentUrl: attachmentUrl,
+          attachmentType: attachmentType);
       if (!mounted) return;
       _input.clear();
-      setState(() {
-        _messages = [..._messages, message];
-      });
+      setState(() => _messages = [..._messages, message]);
       _scrollToEnd();
       _focus.requestFocus();
     } on ApiException catch (e) {
-      if (!mounted) return;
-      showToast(context, e.message);
+      if (mounted) showToast(context, e.message);
     } catch (error, stackTrace) {
       debugPrint('Could not send room message: $error\n$stackTrace');
       if (mounted) showToast(context, 'Could not send message. Try again.');
@@ -199,39 +177,17 @@ class _RoomChatScreenState extends State<RoomChatScreen> {
     }
   }
 
-  Future<void> _pickAndSendAttachment({bool imagesOnly = false}) async {
+  Future<void> _pickAndSendAttachment() async {
     if (_sending || _uploadingAttachment || _recording || !_threadOpen) return;
     setState(() => _uploadingAttachment = true);
     try {
       final files = await FilePicker.pickFiles(
         type: FileType.custom,
-        allowedExtensions: imagesOnly
-            ? const ['jpg', 'jpeg', 'png', 'webp', 'gif']
-            : const [
-                'jpg',
-                'jpeg',
-                'png',
-                'webp',
-                'gif',
-                'mp4',
-                'webm',
-                'mov',
-                'm4v',
-                'pdf',
-                'doc',
-                'docx',
-                'xls',
-                'xlsx',
-                'ppt',
-                'pptx',
-                'mp3',
-                'wav',
-                'm4a',
-                'aac',
-                'ogg',
-                'opus',
-                'flac',
-              ],
+        allowedExtensions: const [
+          'jpg', 'jpeg', 'png', 'webp', 'gif', 'mp4', 'webm', 'mov', 'm4v',
+          'pdf', 'doc', 'docx', 'xls', 'xlsx', 'ppt', 'pptx', 'mp3', 'wav',
+          'm4a', 'aac', 'ogg', 'opus', 'flac',
+        ],
       );
       if (files.isEmpty || !mounted) return;
       final url = await api.uploadRoomAttachment(widget.roomId, files.first);
@@ -258,13 +214,9 @@ class _RoomChatScreenState extends State<RoomChatScreen> {
         return;
       }
       if (!mounted) return;
-      final filename =
-          'voice-${DateTime.now().millisecondsSinceEpoch}.${kIsWeb ? 'webm' : 'm4a'}';
+      final filename = 'voice-${DateTime.now().millisecondsSinceEpoch}.${kIsWeb ? 'webm' : 'm4a'}';
       var path = '';
-      if (!kIsWeb) {
-        final directory = await getTemporaryDirectory();
-        path = '${directory.path}/$filename';
-      }
+      if (!kIsWeb) path = '${(await getTemporaryDirectory()).path}/$filename';
       await _recorder.start(
         RecordConfig(encoder: kIsWeb ? AudioEncoder.opus : AudioEncoder.aacLc),
         path: path,
@@ -282,43 +234,37 @@ class _RoomChatScreenState extends State<RoomChatScreen> {
       if (!mounted) return;
       setState(() => _recording = false);
       if (path == null || path.isEmpty) {
-        if (mounted) showToast(context, 'The voice note was empty.');
+        showToast(context, 'The voice note was empty.');
         return;
       }
-      final filename =
-          'voice-${DateTime.now().millisecondsSinceEpoch}.${kIsWeb ? 'webm' : 'm4a'}';
+      final filename = 'voice-${DateTime.now().millisecondsSinceEpoch}.${kIsWeb ? 'webm' : 'm4a'}';
       setState(() => _uploadingAttachment = true);
-      final file = XFile(path, name: filename);
-      final url = await api.uploadRoomRecording(widget.roomId, file);
-      if (mounted) {
-        await _send(attachmentUrl: url, attachmentType: 'AUDIO');
-      }
+      final url = await api.uploadRoomRecording(widget.roomId, XFile(path, name: filename));
+      if (mounted) await _send(attachmentUrl: url, attachmentType: 'AUDIO');
     } on ApiException catch (e) {
       if (mounted) showToast(context, e.message);
     } catch (error, stackTrace) {
       debugPrint('Could not send voice note: $error\n$stackTrace');
       if (mounted) showToast(context, 'Could not send the voice note.');
     } finally {
-      if (mounted) {
-        setState(() {
-          _recording = false;
-          _uploadingAttachment = false;
-        });
-      }
+      if (mounted) setState(() {
+        _recording = false;
+        _uploadingAttachment = false;
+      });
     }
   }
 
-  Future<void> _toggleAudio(String attachmentUrl) async {
+  Future<void> _toggleAudio(String url) async {
     try {
-      if (_playingAudioUrl == attachmentUrl) {
+      if (_playingAudioUrl == url) {
         await _audioPlayer.stop();
         if (mounted) setState(() => _playingAudioUrl = null);
         return;
       }
       await _audioPlayer.stop();
       if (!mounted) return;
-      setState(() => _playingAudioUrl = attachmentUrl);
-      await _audioPlayer.play(UrlSource(mediaUrl(attachmentUrl)));
+      setState(() => _playingAudioUrl = url);
+      await _audioPlayer.play(UrlSource(mediaUrl(url)));
     } catch (error, stackTrace) {
       debugPrint('Could not play chat audio: $error\n$stackTrace');
       if (mounted) {
@@ -328,15 +274,10 @@ class _RoomChatScreenState extends State<RoomChatScreen> {
     }
   }
 
-  Future<void> _openAttachment(String attachmentUrl) async {
+  Future<void> _openAttachment(String url) async {
     try {
-      final opened = await launchUrl(
-        Uri.parse(mediaUrl(attachmentUrl)),
-        mode: LaunchMode.externalApplication,
-      );
-      if (!opened && mounted) {
-        showToast(context, 'No app is available to open this attachment.');
-      }
+      final opened = await launchUrl(Uri.parse(mediaUrl(url)), mode: LaunchMode.externalApplication);
+      if (!opened && mounted) showToast(context, 'No app is available to open this attachment.');
     } catch (error, stackTrace) {
       debugPrint('Could not open chat attachment: $error\n$stackTrace');
       if (mounted) showToast(context, 'Could not open this attachment.');
@@ -348,23 +289,15 @@ class _RoomChatScreenState extends State<RoomChatScreen> {
     if (threadId == null || !widget.canManageThread) return;
     try {
       final thread = await api.setThreadOpen(
-        roomId: widget.roomId,
-        threadId: threadId,
-        open: !_threadOpen,
-      );
+          roomId: widget.roomId, threadId: threadId, open: !_threadOpen);
       if (!mounted) return;
       setState(() => _threadOpen = thread.open);
-      showToast(
-        context,
-        thread.open ? 'Conversation reopened' : 'Conversation closed',
-      );
+      showToast(context, thread.open ? 'Conversation reopened' : 'Conversation closed');
     } on ApiException catch (e) {
       if (mounted) showToast(context, e.message);
     } catch (error, stackTrace) {
       debugPrint('Could not update conversation status: $error\n$stackTrace');
-      if (mounted) {
-        showToast(context, 'Could not update conversation. Try again.');
-      }
+      if (mounted) showToast(context, 'Could not update conversation. Try again.');
     }
   }
 
@@ -375,14 +308,8 @@ class _RoomChatScreenState extends State<RoomChatScreen> {
         title: const Text('Delete message'),
         content: const Text('This message will be removed from the room.'),
         actions: [
-          TextButton(
-            onPressed: () => Navigator.of(dialogContext).pop(false),
-            child: const Text('Cancel'),
-          ),
-          FilledButton(
-            onPressed: () => Navigator.of(dialogContext).pop(true),
-            child: const Text('Delete'),
-          ),
+          TextButton(onPressed: () => Navigator.of(dialogContext).pop(false), child: const Text('Cancel')),
+          FilledButton(onPressed: () => Navigator.of(dialogContext).pop(true), child: const Text('Delete')),
         ],
       ),
     );
@@ -398,8 +325,6 @@ class _RoomChatScreenState extends State<RoomChatScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final me = session.name;
-
     return Scaffold(
       backgroundColor: Theme.of(context).scaffoldBackgroundColor,
       body: SafeArea(
@@ -411,101 +336,64 @@ class _RoomChatScreenState extends State<RoomChatScreen> {
                 title: widget.threadTitle ?? widget.roomName,
                 trailing: widget.threadId == null
                     ? const LiveDot(showLabel: true)
-                    : Row(
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          Container(
-                            padding: const EdgeInsets.symmetric(
-                              horizontal: 8,
-                              vertical: 5,
-                            ),
-                            decoration: BoxDecoration(
-                              color: _threadOpen
-                                  ? AtgColors.greenBg
-                                  : AtgColors.redBg,
-                              borderRadius: BorderRadius.circular(20),
-                            ),
-                            child: Text(
-                              _threadOpen ? 'OPEN' : 'CLOSED',
-                              style: TextStyle(
-                                color: _threadOpen
-                                    ? AtgColors.greenText
-                                    : AtgColors.redText,
-                                fontSize: 9,
-                                fontWeight: FontWeight.w800,
-                              ),
-                            ),
+                    : Row(mainAxisSize: MainAxisSize.min, children: [
+                        Container(
+                          padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 5),
+                          decoration: BoxDecoration(
+                            color: _threadOpen ? AtgColors.greenBg : AtgColors.redBg,
+                            borderRadius: BorderRadius.circular(20),
                           ),
-                          if (widget.canManageThread)
-                            TextButton(
-                              onPressed: _toggleThread,
-                              child: Text(_threadOpen ? 'Close' : 'Reopen'),
-                            ),
-                        ],
-                      ),
+                          child: Text(_threadOpen ? 'OPEN' : 'CLOSED',
+                              style: TextStyle(
+                                color: _threadOpen ? AtgColors.greenText : AtgColors.redText,
+                                fontSize: 9, fontWeight: FontWeight.w800,
+                              )),
+                        ),
+                        if (widget.canManageThread)
+                          TextButton(onPressed: _toggleThread, child: Text(_threadOpen ? 'Close' : 'Reopen')),
+                      ]),
               ),
               Expanded(
                 child: _loading
                     ? const LoadingBlock()
                     : _error != null
-                    ? ListView(
-                        padding: const EdgeInsets.all(24),
-                        children: [
-                          EmptyState(
-                            title: _forbidden
-                                ? 'Members only'
-                                : 'Could not load chat',
-                            message: _error!,
-                            icon: _forbidden
-                                ? Icons.lock_outline_rounded
-                                : Icons.cloud_off_outlined,
-                          ),
-                          if (!_forbidden)
-                            OutlineButton(
-                              label: 'Try again',
-                              onPressed: _retryLoad,
+                        ? ListView(padding: const EdgeInsets.all(24), children: [
+                            EmptyState(
+                              title: _forbidden ? 'Members only' : 'Could not load chat',
+                              message: _error!,
+                              icon: _forbidden ? Icons.lock_outline_rounded : Icons.cloud_off_outlined,
                             ),
-                        ],
-                      )
-                    : _messages.isEmpty
-                    ? ListView(
-                        physics: const AlwaysScrollableScrollPhysics(),
-                        children: const [
-                          EmptyState(
-                            title: 'The room is quiet',
-                            message: 'Say hello. The desk and other traders see your message here.',
-                            icon: Icons.forum_outlined,
-                          ),
-                        ],
-                      )
-                    : ListView.builder(
-                        controller: _scroll,
-                        padding: const EdgeInsets.fromLTRB(16, 10, 16, 12),
-                        itemCount: _messages.length,
-                        itemBuilder: (context, index) {
-                          final message = _messages[index];
-                          final mine =
-                              (message.authorId != null &&
-                                  message.authorId == session.id) ||
-                              (message.authorId == null &&
-                                  message.author == me);
-                          return _Bubble(
-                            message: message,
-                            mine: mine,
-                            canDelete: session.isAdmin,
-                            audioPlaying:
-                                _playingAudioUrl == message.attachmentUrl,
-                            onPlayAudio: () =>
-                                _toggleAudio(message.attachmentUrl!),
-                            onOpenAttachment: () =>
-                                _openAttachment(message.attachmentUrl!),
-                            onDelete: () => _deleteMessage(message),
-                          );
-                        },
-                      ),
+                            if (!_forbidden) OutlineButton(label: 'Try again', onPressed: _retryLoad),
+                          ])
+                        : _messages.isEmpty
+                            ? ListView(physics: const AlwaysScrollableScrollPhysics(), children: const [
+                                EmptyState(
+                                  title: 'The room is quiet',
+                                  message: 'Say hello. The desk and other traders see your message here.',
+                                  icon: Icons.forum_outlined,
+                                ),
+                              ])
+                            : ListView.builder(
+                                controller: _scroll,
+                                padding: const EdgeInsets.fromLTRB(16, 10, 16, 12),
+                                itemCount: _messages.length,
+                                itemBuilder: (context, index) {
+                                  final message = _messages[index];
+                                  final mine = (message.authorId != null && message.authorId == session.id) ||
+                                      (message.authorId == null && message.author == session.name);
+                                  return _Bubble(
+                                    message: message,
+                                    mine: mine,
+                                    canDelete: session.isAdmin,
+                                    audioPlaying: _playingAudioUrl == message.attachmentUrl,
+                                    onPlayAudio: () => _toggleAudio(message.attachmentUrl!),
+                                    onOpenAttachment: () => _openAttachment(message.attachmentUrl!),
+                                    onDelete: () => _deleteMessage(message),
+                                  );
+                                },
+                              ),
               ),
-              if (_error == null)
-                _threadOpen ? _buildComposer() : _closedNotice(),
+              if (_error == null) _threadOpen ? _buildComposer() : _closedNotice(),
             ],
           ),
         ),
@@ -516,44 +404,23 @@ class _RoomChatScreenState extends State<RoomChatScreen> {
   Widget _buildComposer() {
     return Container(
       padding: const EdgeInsets.fromLTRB(12, 8, 12, 10),
-      decoration: BoxDecoration(
-        color: AtgColors.surface,
-        border: Border(top: BorderSide(color: AtgColors.stroke)),
-      ),
+      decoration: BoxDecoration(color: AtgColors.surface, border: Border(top: BorderSide(color: AtgColors.stroke))),
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.end,
         children: [
-          IconButton(
-            tooltip: 'Attach a photo',
-            onPressed: _sending || _uploadingAttachment || _recording
-                ? null
-                : () => _pickAndSendAttachment(imagesOnly: true),
-            icon: _uploadingAttachment
-                ? const SizedBox(
-                    width: 18,
-                    height: 18,
-                    child: CircularProgressIndicator(strokeWidth: 2),
-                  )
-                : const Icon(Icons.image_outlined),
-          ),
+          // The duplicate photo-picker control was removed; the file picker still accepts images.
           IconButton(
             tooltip: 'Attach a file',
-            onPressed: _sending || _uploadingAttachment || _recording
-                ? null
-                : _pickAndSendAttachment,
-            icon: const Icon(Icons.attach_file_rounded),
+            onPressed: _sending || _uploadingAttachment || _recording ? null : _pickAndSendAttachment,
+            icon: _uploadingAttachment
+                ? const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2))
+                : const Icon(Icons.attach_file_rounded),
           ),
           IconButton(
-            tooltip: _recording
-                ? 'Stop and send voice note'
-                : 'Record voice note',
-            onPressed: _uploadingAttachment || _sending
-                ? null
-                : _toggleVoiceRecording,
-            icon: Icon(
-              _recording ? Icons.stop_circle_outlined : Icons.mic_none_rounded,
-              color: _recording ? AtgColors.redText : null,
-            ),
+            tooltip: _recording ? 'Stop and send voice note' : 'Record voice note',
+            onPressed: _uploadingAttachment || _sending ? null : _toggleVoiceRecording,
+            icon: Icon(_recording ? Icons.stop_circle_outlined : Icons.mic_none_rounded,
+                color: _recording ? AtgColors.redText : null),
           ),
           Expanded(
             child: TextField(
@@ -566,13 +433,9 @@ class _RoomChatScreenState extends State<RoomChatScreen> {
               textInputAction: TextInputAction.send,
               onSubmitted: (_) => _send(),
               style: TextStyle(fontSize: 14, color: AtgColors.ink),
-              decoration: atgInputDecoration(hint: 'Message or paste a link')
-                  .copyWith(
-                    contentPadding: const EdgeInsets.symmetric(
-                      horizontal: 14,
-                      vertical: 12,
-                    ),
-                  ),
+              decoration: atgInputDecoration(hint: 'Message or paste a link').copyWith(
+                contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+              ),
             ),
           ),
           const SizedBox(width: 8),
@@ -580,30 +443,17 @@ class _RoomChatScreenState extends State<RoomChatScreen> {
             width: 46,
             height: 46,
             child: FilledButton(
-              onPressed: _sending || _uploadingAttachment || _recording
-                  ? null
-                  : _send,
+              onPressed: _sending || _uploadingAttachment || _recording ? null : _send,
               style: FilledButton.styleFrom(
                 backgroundColor: AtgColors.primary,
                 foregroundColor: AtgColors.primaryForeground,
-                disabledBackgroundColor: AtgColors.primary.withValues(
-                  alpha: 0.45,
-                ),
+                disabledBackgroundColor: AtgColors.primary.withValues(alpha: 0.45),
                 elevation: 0,
                 padding: EdgeInsets.zero,
-                shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(13),
-                ),
+                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(13)),
               ),
               child: _sending
-                  ? SizedBox(
-                      width: 18,
-                      height: 18,
-                      child: CircularProgressIndicator(
-                        strokeWidth: 2,
-                        color: AtgColors.primaryForeground,
-                      ),
-                    )
+                  ? SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2, color: AtgColors.primaryForeground))
                   : const Icon(Icons.send_rounded, size: 19),
             ),
           ),
@@ -612,21 +462,13 @@ class _RoomChatScreenState extends State<RoomChatScreen> {
     );
   }
 
-  Widget _closedNotice() {
-    return Container(
-      width: double.infinity,
-      padding: const EdgeInsets.all(14),
-      decoration: BoxDecoration(
-        color: AtgColors.surface,
-        border: Border(top: BorderSide(color: AtgColors.stroke)),
-      ),
-      child: const Text(
-        'This conversation is closed. Members can still read the messages.',
-        textAlign: TextAlign.center,
-        style: AtgText.small,
-      ),
-    );
-  }
+  Widget _closedNotice() => Container(
+        width: double.infinity,
+        padding: const EdgeInsets.all(14),
+        decoration: BoxDecoration(color: AtgColors.surface, border: Border(top: BorderSide(color: AtgColors.stroke))),
+        child: const Text('This conversation is closed. Members can still read the messages.',
+            textAlign: TextAlign.center, style: AtgText.small),
+      );
 }
 
 class _Bubble extends StatelessWidget {
@@ -653,119 +495,64 @@ class _Bubble extends StatelessWidget {
     return Align(
       alignment: mine ? Alignment.centerRight : Alignment.centerLeft,
       child: Container(
-        constraints: BoxConstraints(
-          maxWidth: MediaQuery.of(context).size.width * 0.82,
-        ),
+        constraints: BoxConstraints(maxWidth: MediaQuery.of(context).size.width * 0.82),
         margin: const EdgeInsets.only(bottom: 8),
         padding: const EdgeInsets.fromLTRB(13, 9, 13, 9),
         decoration: BoxDecoration(
           color: mine ? AtgColors.primarySoft : AtgColors.surface,
-          border: Border.all(
-            color: mine ? AtgColors.primary : AtgColors.stroke,
-          ),
+          border: Border.all(color: mine ? AtgColors.primary : AtgColors.stroke),
           borderRadius: BorderRadius.only(
-            topLeft: const Radius.circular(15),
-            topRight: const Radius.circular(15),
-            bottomLeft: Radius.circular(mine ? 15 : 4),
-            bottomRight: Radius.circular(mine ? 4 : 15),
+            topLeft: const Radius.circular(15), topRight: const Radius.circular(15),
+            bottomLeft: Radius.circular(mine ? 15 : 4), bottomRight: Radius.circular(mine ? 4 : 15),
           ),
         ),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Row(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                CircleAvatar(
-                  radius: 12,
-                  backgroundColor: AtgColors.primarySoft,
-                  backgroundImage: message.authorAvatarUrl?.isNotEmpty == true
-                      ? NetworkImage(mediaUrl(message.authorAvatarUrl!))
-                      : null,
-                  child: message.authorAvatarUrl?.isNotEmpty == true
-                      ? null
-                      : Text(
-                          (message.author.isNotEmpty
-                                  ? message.author.substring(0, 1)
-                                  : 'T')
-                              .toUpperCase(),
-                          style: TextStyle(
-                            fontSize: 9,
-                            fontWeight: FontWeight.w800,
-                            color: AtgColors.gold,
-                          ),
-                        ),
-                ),
-                const SizedBox(width: 7),
-                Text(
-                  mine ? 'You' : message.author,
-                  style: TextStyle(
-                    fontSize: 11,
-                    fontWeight: FontWeight.w800,
-                    color: AtgColors.gold,
-                  ),
-                ),
-                const SizedBox(width: 8),
-                Text(
-                  timeAgo(message.createdAt),
-                  style: AtgText.tiny.copyWith(fontSize: 10),
-                ),
-                if (mine) ...[
-                  const SizedBox(width: 6),
-                  Icon(
-                    Icons.done_rounded,
-                    size: 12,
-                    color: AtgColors.greenText,
-                  ),
-                  const SizedBox(width: 2),
-                  Text(
-                    'Sent',
-                    style: AtgText.tiny.copyWith(color: AtgColors.greenText),
-                  ),
-                ],
-                if (canDelete) ...[
-                  const SizedBox(width: 4),
-                  InkWell(
-                    onTap: onDelete,
-                    borderRadius: BorderRadius.circular(12),
-                    child: Padding(
-                      padding: EdgeInsets.all(3),
-                      child: Icon(
-                        Icons.delete_outline_rounded,
-                        size: 16,
-                        color: AtgColors.muted,
-                      ),
-                    ),
-                  ),
-                ],
-              ],
+        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          Row(mainAxisSize: MainAxisSize.min, children: [
+            CircleAvatar(
+              radius: 12,
+              backgroundColor: AtgColors.primarySoft,
+              backgroundImage: message.authorAvatarUrl?.isNotEmpty == true
+                  ? NetworkImage(mediaUrl(message.authorAvatarUrl!)) : null,
+              child: message.authorAvatarUrl?.isNotEmpty == true
+                  ? null
+                  : Text((message.author.isNotEmpty ? message.author.substring(0, 1) : 'T').toUpperCase(),
+                      style: TextStyle(fontSize: 9, fontWeight: FontWeight.w800, color: AtgColors.gold)),
             ),
-            const SizedBox(height: 3),
-            if (message.attachmentUrl?.isNotEmpty == true) ...[
-              _buildAttachment(message.attachmentUrl!),
-              if (message.text.isNotEmpty) const SizedBox(height: 7),
+            const SizedBox(width: 7),
+            Text(mine ? 'You' : message.author,
+                style: TextStyle(fontSize: 11, fontWeight: FontWeight.w800, color: AtgColors.gold)),
+            const SizedBox(width: 8),
+            Text(timeAgo(message.createdAt), style: AtgText.tiny.copyWith(fontSize: 10)),
+            if (mine) ...[
+              const SizedBox(width: 6),
+              Icon(Icons.done_rounded, size: 12, color: AtgColors.greenText),
+              const SizedBox(width: 2),
+              Text('Sent', style: AtgText.tiny.copyWith(color: AtgColors.greenText)),
             ],
-            if (message.text.isNotEmpty)
-              LinkedText(
-                message.text,
-                style: TextStyle(
-                  fontSize: 14,
-                  color: AtgColors.ink,
-                  height: 1.4,
-                ),
+            if (canDelete)
+              InkWell(
+                onTap: onDelete,
+                borderRadius: BorderRadius.circular(12),
+                child: Padding(padding: const EdgeInsets.all(3), child: Icon(Icons.delete_outline_rounded, size: 16, color: AtgColors.muted)),
               ),
+          ]),
+          const SizedBox(height: 3),
+          if (message.attachmentUrl?.isNotEmpty == true) ...[
+            _buildAttachment(context, message.attachmentUrl!),
+            if (message.text.isNotEmpty) const SizedBox(height: 7),
           ],
-        ),
+          if (message.text.isNotEmpty)
+            LinkedText(message.text, style: TextStyle(fontSize: 14, color: AtgColors.ink, height: 1.4)),
+        ]),
       ),
     );
   }
 
-  Widget _buildAttachment(String url) {
+  Widget _buildAttachment(BuildContext context, String url) {
     final kind = _attachmentKind(url, message.attachmentType);
     if (kind == 'image') {
       return GestureDetector(
-        behavior: HitTestBehavior.opaque,
-        onTap: () => _showImagePreview(context: null, url: url),
+        onTap: () => _showImagePreview(context, url),
         child: ClipRRect(
           borderRadius: BorderRadius.circular(9),
           child: ConstrainedBox(
@@ -773,131 +560,87 @@ class _Bubble extends StatelessWidget {
             child: Image.network(
               mediaUrl(url),
               fit: BoxFit.contain,
-              loadingBuilder: (context, child, progress) {
-                if (progress == null) return child;
-                return const SizedBox(
-                  width: 220,
-                  height: 140,
-                  child: Center(child: CircularProgressIndicator(strokeWidth: 2)),
-                );
-              },
+              loadingBuilder: (context, child, progress) => progress == null
+                  ? child
+                  : const SizedBox(width: 220, height: 140, child: Center(child: CircularProgressIndicator(strokeWidth: 2))),
               errorBuilder: (context, error, stackTrace) => const SizedBox(
-                width: 220,
-                height: 80,
-                child: Center(child: Text('Image could not be loaded')),
+                width: 220, height: 80, child: Center(child: Text('Image could not be loaded')),
               ),
             ),
           ),
         ),
       );
     }
-
     final audio = kind == 'audio';
     return OutlinedButton.icon(
       onPressed: audio ? onPlayAudio : onOpenAttachment,
-      icon: Icon(
-        audio
-            ? audioPlaying
-                  ? Icons.stop_circle_outlined
-                  : Icons.play_circle_outline_rounded
-            : kind == 'video'
-            ? Icons.video_file_outlined
-            : Icons.description_outlined,
-      ),
-      label: Text(
-        audio
-            ? audioPlaying
-                  ? 'Stop voice note'
-                  : 'Play voice note'
-            : '${kind == 'video' ? 'Open video' : 'Open file'} · ${_attachmentName(url)}',
-        overflow: TextOverflow.ellipsis,
-      ),
+      icon: Icon(audio
+          ? (audioPlaying ? Icons.stop_circle_outlined : Icons.play_circle_outline_rounded)
+          : kind == 'video' ? Icons.video_file_outlined : Icons.description_outlined),
+      label: Text(audio
+          ? (audioPlaying ? 'Stop voice note' : 'Play voice note')
+          : '${kind == 'video' ? 'Open video' : 'Open file'} · ${_attachmentName(url)}',
+          overflow: TextOverflow.ellipsis),
     );
   }
 }
 
 String _attachmentKind(String url, String? type) {
   switch (type?.toUpperCase()) {
-    case 'IMAGE':
-      return 'image';
-    case 'VIDEO':
-      return 'video';
-    case 'AUDIO':
-      return 'audio';
-    case 'FILE':
-      return 'file';
+    case 'IMAGE': return 'image';
+    case 'VIDEO': return 'video';
+    case 'AUDIO': return 'audio';
+    case 'FILE': return 'file';
   }
-  final uri = Uri.tryParse(url);
-  final path = (uri?.path ?? url).toLowerCase();
+  final path = (Uri.tryParse(url)?.path ?? url).toLowerCase();
   final dot = path.lastIndexOf('.');
   final extension = dot < 0 ? '' : path.substring(dot);
-  if (const {'.jpg', '.jpeg', '.png', '.webp', '.gif'}.contains(extension)) {
-    return 'image';
-  }
-  if (const {
-    '.mp3',
-    '.wav',
-    '.m4a',
-    '.aac',
-    '.ogg',
-    '.opus',
-    '.flac',
-  }.contains(extension)) {
-    return 'audio';
-  }
-  if (const {'.mp4', '.webm', '.mov', '.m4v'}.contains(extension)) {
-    return 'video';
-  }
+  if (const {'.jpg', '.jpeg', '.png', '.webp', '.gif'}.contains(extension)) return 'image';
+  if (const {'.mp3', '.wav', '.m4a', '.aac', '.ogg', '.opus', '.flac'}.contains(extension)) return 'audio';
+  if (const {'.mp4', '.webm', '.mov', '.m4v'}.contains(extension)) return 'video';
   return 'file';
 }
 
 String _attachmentName(String url) {
-  final uri = Uri.tryParse(url);
-  final segments = uri?.pathSegments ?? const <String>[];
+  final segments = Uri.tryParse(url)?.pathSegments ?? const <String>[];
   return segments.isEmpty ? 'Attachment' : segments.last;
 }
 
-Future<void> _showImagePreview({required BuildContext? context, required String url}) async {
-  if (context == null || !context.mounted) return;
+Future<void> _showImagePreview(BuildContext context, String url) async {
   await showDialog<void>(
     context: context,
     barrierColor: Colors.black87,
     builder: (dialogContext) => Dialog.fullscreen(
       backgroundColor: Colors.black,
-      child: Stack(
-        children: [
-          Positioned.fill(
-            child: InteractiveViewer(
-              minScale: 0.7,
-              maxScale: 5,
-              child: Center(
-                child: Image.network(
-                  mediaUrl(url),
-                  fit: BoxFit.contain,
-                  errorBuilder: (context, error, stackTrace) => const Padding(
-                    padding: EdgeInsets.all(24),
-                    child: Text(
-                      'This image could not be loaded.',
-                      textAlign: TextAlign.center,
-                      style: TextStyle(color: Colors.white),
-                    ),
-                  ),
+      child: Stack(children: [
+        Positioned.fill(
+          child: InteractiveViewer(
+            minScale: 0.7,
+            maxScale: 5,
+            child: Center(
+              child: Image.network(
+                mediaUrl(url),
+                fit: BoxFit.contain,
+                errorBuilder: (context, error, stackTrace) => const Padding(
+                  padding: EdgeInsets.all(24),
+                  child: Text('This image could not be loaded.',
+                      textAlign: TextAlign.center, style: TextStyle(color: Colors.white)),
                 ),
               ),
             ),
           ),
-          SafeArea(
-            child: Align(
-              alignment: Alignment.topRight,
-              child: IconButton(
-                tooltip: 'Close image preview',
-                onPressed: () => Navigator.of(dialogContext).pop(),
-                icon: const Icon(Icons.close_rounded, color: Colors.white),
-              ),
+        ),
+        SafeArea(
+          child: Align(
+            alignment: Alignment.topRight,
+            child: IconButton(
+              tooltip: 'Close image preview',
+              onPressed: () => Navigator.of(dialogContext).pop(),
+              icon: const Icon(Icons.close_rounded, color: Colors.white),
             ),
           ),
-        ],
-      ),
+        ),
+      ]),
     ),
   );
 }
