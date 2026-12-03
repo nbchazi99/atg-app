@@ -1,12 +1,10 @@
 import 'package:file_picker/file_picker.dart';
-import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 
 import '../api.dart';
 import '../app_state.dart';
 import '../models.dart';
 import '../responsive.dart';
-import '../session.dart';
 import '../support_media.dart';
 import '../theme.dart';
 import '../widgets.dart';
