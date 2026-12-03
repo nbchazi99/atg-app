@@ -68,7 +68,7 @@ jobs:
 
       - name: Build iOS (unsigned)
         working-directory: mobile
-        run: flutter build ios --release --no-codesign
+        run: flutter build ios --release --no-codesign -v
 
       - name: Package unsigned IPA
         working-directory: mobile
