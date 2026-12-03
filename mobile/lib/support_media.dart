@@ -13,10 +13,8 @@ import 'course_asset_upload_stub.dart'
 import 'api.dart';
 import 'app_state.dart';
 import 'widgets.dart';
-import 'format.dart';
 import 'models.dart';
 import 'session.dart';
-import 'theme.dart';
 
 /// Uploads and submits support attachments using the support API endpoints.
 /// Keeping this separate from the room-upload API ensures support access is
