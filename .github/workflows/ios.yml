@@ -53,6 +53,8 @@ jobs:
             echo "Expected a Swift 6 compiler, found $swift_version"
             exit 1
           fi
+          - name: Install iOS platform
+        run: xcodebuild -downloadPlatform iOS
 
       - name: Install packages
         working-directory: mobile
