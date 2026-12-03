@@ -6,7 +6,6 @@ import '../api.dart';
 import '../app_state.dart';
 import '../models.dart';
 import '../realtime.dart';
-import '../session.dart';
 import '../support_media.dart';
 import '../theme.dart';
 import '../widgets.dart';
