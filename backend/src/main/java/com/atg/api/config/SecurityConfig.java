@@ -7,6 +7,7 @@ import jakarta.servlet.http.HttpServletResponse;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
+import org.springframework.http.HttpMethod;
 import org.springframework.security.config.annotation.method.configuration.EnableMethodSecurity;
 import org.springframework.security.config.annotation.web.builders.HttpSecurity;
 import org.springframework.security.config.http.SessionCreationPolicy;
@@ -48,7 +49,8 @@ public class SecurityConfig implements WebMvcConfigurer {
                 .exceptionHandling(e -> e.authenticationEntryPoint(
                         (request, response, exception) -> response.setStatus(HttpServletResponse.SC_UNAUTHORIZED)))
                 .authorizeHttpRequests(auth -> auth
-                        .requestMatchers("/api/auth/**", "/api/settings/public", "/api/support/guest/**",
+                        .requestMatchers(HttpMethod.GET, "/", "/api/auth/**", "/api/settings/public",
+                                "/api/support/guest/**",
                                 "/api/support/conversations/*/attachments",
                                 "/api/payments/webhook/dischub",
                                 "/uploads/**", "/error", "/h2-console/**", "/ws").permitAll()
