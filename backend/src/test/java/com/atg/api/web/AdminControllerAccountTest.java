@@ -60,7 +60,9 @@ class AdminControllerAccountTest {
                 realtime,
                 jwt,
                 encoder,
-                mock(PushService.class));
+                mock(PushService.class),
+                mock(com.fasterxml.jackson.databind.ObjectMapper.class),
+                mock(com.atg.api.service.PaymentService.class));
     }
 
     @AfterEach

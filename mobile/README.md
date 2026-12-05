@@ -4,6 +4,9 @@ Cross-platform client for **ATG — Accurate Trading Group**, sharing one codeba
 It talks to the Spring Boot API in `../backend` (JWT auth, single PostgreSQL/H2 database), so both
 platforms read and write the same accounts, signals, rooms, wallets and requests.
 
+Paid course and VIP checkout uses an in-app EcoCash prompt; payment status is confirmed by the API,
+and the customer does not leave the app.
+
 ## Requirements
 
 - Flutter 3.35+ (Dart 3.13) — this project was built with Flutter 3.47.x

@@ -4,6 +4,7 @@ import com.atg.api.config.JwtService;
 import com.atg.api.model.*;
 import com.atg.api.realtime.RealtimeHub;
 import com.atg.api.repo.*;
+import com.atg.api.service.PaymentService;
 import com.atg.api.service.PushService;
 import com.atg.api.service.WalletService;
 import com.fasterxml.jackson.core.type.TypeReference;
@@ -44,6 +45,7 @@ public class AdminController extends BaseController {
     private final PasswordEncoder encoder;
     private final PushService push;
     private final ObjectMapper objectMapper;
+    private final PaymentService paymentService;
 
     public AdminController(UserRepository users, WalletService wallet,
                            WalletTransactionRepository transactions, DepositRequestRepository deposits,
@@ -52,7 +54,7 @@ public class AdminController extends BaseController {
                            RoomMessageRepository roomMessages,
                            CourseRepository courses, LessonRepository lessons,
                            RealtimeHub realtime, JwtService jwt, PasswordEncoder encoder,
-                           PushService push, ObjectMapper objectMapper) {
+                           PushService push, ObjectMapper objectMapper, PaymentService paymentService) {
         super(users);
         this.wallet = wallet;
         this.transactions = transactions;
@@ -69,6 +71,7 @@ public class AdminController extends BaseController {
         this.encoder = encoder;
         this.push = push;
         this.objectMapper = objectMapper;
+        this.paymentService = paymentService;
     }
 
     @PutMapping("/account")
@@ -190,6 +193,17 @@ public class AdminController extends BaseController {
         realtime.publish(RealtimeHub.ROOMS, Map.of("kind", "purchase"));
         realtime.publish(RealtimeHub.COURSES, Map.of("kind", "purchase"));
         return decided;
+    }
+
+    @GetMapping("/payments")
+    public List<PaymentTransaction> payments(@RequestParam(name = "status", required = false)
+                                             PaymentTransaction.Status status) {
+        return paymentService.adminList(status);
+    }
+
+    @PostMapping("/payments/{orderId}/refund")
+    public PaymentTransaction refund(@PathVariable String orderId, @RequestBody Dtos.RefundReq req) {
+        return paymentService.refund(orderId, req.note());
     }
 
     @GetMapping("/signals")

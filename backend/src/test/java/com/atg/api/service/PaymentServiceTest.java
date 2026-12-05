@@ -1,0 +1,134 @@
+package com.atg.api.service;
+
+import com.atg.api.model.PaymentTransaction;
+import com.atg.api.model.PurchaseRequest;
+import com.atg.api.model.User;
+import com.atg.api.repo.CourseRepository;
+import com.atg.api.repo.EnrollmentRepository;
+import com.atg.api.repo.PaymentTransactionRepository;
+import com.atg.api.repo.PushTokenRepository;
+import com.atg.api.repo.UserRepository;
+import com.atg.api.realtime.RealtimeHub;
+import com.atg.api.web.Dtos;
+import com.fasterxml.jackson.databind.ObjectMapper;
+import org.junit.jupiter.api.Test;
+
+import java.math.BigDecimal;
+import java.util.List;
+import java.util.Optional;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.ArgumentMatchers.isNull;
+import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.times;
+import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.when;
+
+class PaymentServiceTest {
+
+    @Test
+    void settlesOnlyAfterProviderConfirmsAndOnlyOnce() {
+        PaymentTransactionRepository payments = mock(PaymentTransactionRepository.class);
+        UserRepository users = mock(UserRepository.class);
+        PushTokenRepository pushTokens = mock(PushTokenRepository.class);
+        WalletService wallet = mock(WalletService.class);
+        DischubClient gateway = mock(DischubClient.class);
+        PaymentTransaction order = openVipOrder();
+        User user = new User();
+        user.setId(7L);
+        user.setEmail("trader@example.com");
+        PurchaseRequest purchase = new PurchaseRequest();
+
+        when(payments.findByOrderId("PMT7")).thenReturn(Optional.of(order));
+        when(payments.save(any(PaymentTransaction.class)))
+                .thenAnswer(invocation -> invocation.getArgument(0));
+        when(users.findById(7L)).thenReturn(Optional.of(user));
+        when(pushTokens.findByUserId(7L)).thenReturn(List.of());
+        when(gateway.fetchStatus("PMT7")).thenReturn(new DischubClient.ProviderStatus(
+                true, "success", null, "USD", new BigDecimal("30.00"),
+                "+263771234567", "ecocash", "2026-12-05T12:00:00Z", "{}", null));
+        when(wallet.recordSettledGatewayPurchase(
+                eq(user), eq(PurchaseRequest.Type.VIP_DERIV), isNull(),
+                eq(new BigDecimal("30.00")), eq("PMT7"))).thenReturn(purchase);
+
+        PaymentService service = service(payments, users, pushTokens, wallet, gateway);
+
+        assertEquals(PaymentTransaction.Status.SUCCESS, service.verify(order).getStatus());
+        assertEquals(PaymentTransaction.Status.SUCCESS, service.verify(order).getStatus());
+        verify(wallet, times(1)).recordSettledGatewayPurchase(
+                eq(user), eq(PurchaseRequest.Type.VIP_DERIV), isNull(),
+                eq(new BigDecimal("30.00")), eq("PMT7"));
+    }
+
+    @Test
+    void rejectsUnderpaymentWithoutApplyingPurchase() {
+        PaymentTransactionRepository payments = mock(PaymentTransactionRepository.class);
+        UserRepository users = mock(UserRepository.class);
+        PushTokenRepository pushTokens = mock(PushTokenRepository.class);
+        WalletService wallet = mock(WalletService.class);
+        DischubClient gateway = mock(DischubClient.class);
+        PaymentTransaction order = openVipOrder();
+
+        when(payments.findByOrderId("PMT7")).thenReturn(Optional.of(order));
+        when(payments.save(any(PaymentTransaction.class)))
+                .thenAnswer(invocation -> invocation.getArgument(0));
+        when(gateway.fetchStatus("PMT7")).thenReturn(new DischubClient.ProviderStatus(
+                true, "success", null, "USD", new BigDecimal("29.99"),
+                "+263771234567", "ecocash", "2026-12-05T12:00:00Z", "{}", null));
+
+        PaymentTransaction result = service(payments, users, pushTokens, wallet, gateway).verify(order);
+
+        assertEquals(PaymentTransaction.Status.FAILED, result.getStatus());
+        verify(wallet, never()).recordSettledGatewayPurchase(
+                any(User.class), any(PurchaseRequest.Type.class), any(), any(BigDecimal.class), any());
+    }
+
+    @Test
+    void callbackSuccessClaimDoesNotSettleWhenProviderStillReportsPending() {
+        PaymentTransactionRepository payments = mock(PaymentTransactionRepository.class);
+        UserRepository users = mock(UserRepository.class);
+        PushTokenRepository pushTokens = mock(PushTokenRepository.class);
+        WalletService wallet = mock(WalletService.class);
+        DischubClient gateway = mock(DischubClient.class);
+        PaymentTransaction order = openVipOrder();
+
+        when(payments.findByOrderId("PMT7")).thenReturn(Optional.of(order));
+        when(payments.save(any(PaymentTransaction.class)))
+                .thenAnswer(invocation -> invocation.getArgument(0));
+        when(gateway.fetchStatus("PMT7")).thenReturn(new DischubClient.ProviderStatus(
+                true, "pending", null, "USD", null,
+                "+263771234567", "ecocash", null, "{}", null));
+
+        service(payments, users, pushTokens, wallet, gateway)
+                .handleCallback("{\"order_id\":\"PMT7\",\"status\":\"success\"}");
+
+        assertEquals(PaymentTransaction.Status.PROCESSING, order.getStatus());
+        verify(wallet, never()).recordSettledGatewayPurchase(
+                any(User.class), any(PurchaseRequest.Type.class), any(), any(BigDecimal.class), any());
+    }
+
+    private static PaymentService service(PaymentTransactionRepository payments, UserRepository users,
+                                          PushTokenRepository pushTokens, WalletService wallet,
+                                          DischubClient gateway) {
+        return new PaymentService(
+                payments, users, mock(CourseRepository.class), mock(EnrollmentRepository.class),
+                pushTokens, wallet, gateway, mock(RealtimeHub.class), mock(PushService.class),
+                new ObjectMapper());
+    }
+
+    private static PaymentTransaction openVipOrder() {
+        PaymentTransaction order = new PaymentTransaction();
+        order.setId(7L);
+        order.setOrderId("PMT7");
+        order.setUserId(7L);
+        order.setType(PaymentTransaction.Type.VIP_DERIV);
+        order.setServiceName("Deriv VIP membership");
+        order.setAmount(new BigDecimal("30.00"));
+        order.setCurrency("USD");
+        order.setStatus(PaymentTransaction.Status.PROCESSING);
+        return order;
+    }
+}

@@ -45,6 +45,14 @@ services:
         value: "true"
       - key: MAIL_SMTP_SSL
         value: "false"
+      - key: DISCHUB_BASE_URL
+        value: https://dischub.co.zw
+      - key: DISCHUB_API_KEY
+        sync: false
+      - key: DISCHUB_RECIPIENT
+        sync: false
+      - key: DISCHUB_RECIPIENT_NAME
+        value: Accurate Trading Group
       - key: ADMIN_EMAIL
         sync: false
       - key: ADMIN_PASSWORD

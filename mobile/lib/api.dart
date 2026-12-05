@@ -779,6 +779,53 @@ class Api {
     return Purchase.fromJson((data as Map).cast<String, dynamic>());
   }
 
+  Future<({PaymentTx order, String ecocashStatus})> createPaymentIntent({
+    required String type,
+    int? courseId,
+    required String senderPhone,
+  }) async {
+    final data = await _send(
+      'POST',
+      'api/payments/intents',
+      body: {'type': type, 'courseId': ?courseId, 'senderPhone': senderPhone},
+    );
+    final map = (data as Map).cast<String, dynamic>();
+    return (
+      order: PaymentTx.fromJson((map['order'] as Map).cast<String, dynamic>()),
+      ecocashStatus: map['ecocashStatus'] == null
+          ? ''
+          : '${map['ecocashStatus']}',
+    );
+  }
+
+  Future<PaymentTx> paymentStatus(String orderId) async {
+    final data = await _send('GET', 'api/payments/$orderId');
+    return PaymentTx.fromJson((data as Map).cast<String, dynamic>());
+  }
+
+  Future<List<PaymentTx>> paymentHistory() async {
+    final data = await _send('GET', 'api/payments/history');
+    return _parseList(data, PaymentTx.fromJson);
+  }
+
+  Future<List<PaymentTx>> adminPayments({String? status}) async {
+    final data = await _send(
+      'GET',
+      'api/admin/payments',
+      query: {if (status != null && status.isNotEmpty) 'status': status},
+    );
+    return _parseList(data, PaymentTx.fromJson);
+  }
+
+  Future<PaymentTx> refundPayment(String orderId, String note) async {
+    final data = await _send(
+      'POST',
+      'api/admin/payments/$orderId/refund',
+      body: {'note': note},
+    );
+    return PaymentTx.fromJson((data as Map).cast<String, dynamic>());
+  }
+
   Future<List<AppUser>> adminUsers() async {
     final data = await _send('GET', 'api/admin/users');
     return _parseList(data, AppUser.fromJson);

@@ -46,7 +46,9 @@ class AdminControllerSignalAudienceTest {
                 mock(RealtimeHub.class),
                 mock(com.atg.api.config.JwtService.class),
                 mock(PasswordEncoder.class),
-                push);
+                push,
+                mock(com.fasterxml.jackson.databind.ObjectMapper.class),
+                mock(com.atg.api.service.PaymentService.class));
     }
 
     @Test

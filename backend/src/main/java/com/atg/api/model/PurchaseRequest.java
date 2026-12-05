@@ -16,6 +16,7 @@ public class PurchaseRequest {
     private Long courseId;
     private BigDecimal amount = BigDecimal.ZERO;
     private String proofUrl;
+    private String paymentOrderId;
 
     private Status status = Status.PENDING;
 
@@ -37,6 +38,8 @@ public class PurchaseRequest {
     public void setAmount(BigDecimal amount) { this.amount = amount; }
     public String getProofUrl() { return proofUrl; }
     public void setProofUrl(String proofUrl) { this.proofUrl = proofUrl; }
+    public String getPaymentOrderId() { return paymentOrderId; }
+    public void setPaymentOrderId(String paymentOrderId) { this.paymentOrderId = paymentOrderId; }
     public Status getStatus() { return status; }
     public void setStatus(Status status) { this.status = status; }
     public Long getTransactionId() { return transactionId; }

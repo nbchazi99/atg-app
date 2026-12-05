@@ -10,6 +10,8 @@ import '../responsive.dart';
 import '../theme.dart';
 import '../widgets.dart';
 import 'admin_screen.dart';
+import 'payment_checkout_screen.dart';
+import 'payment_history_screen.dart';
 import 'settings_screen.dart';
 import 'support_screen.dart';
 
@@ -105,58 +107,25 @@ class _ProfileScreenState extends State<ProfileScreen> {
   Future<void> _join(String type) async {
     if (_ordering) return;
     final label = type == 'VIP_DERIV' ? 'Deriv VIP' : 'Weltrade VIP';
-    final proceed = await confirmAction(
-      context,
-      title: 'Join $label',
-      message:
-          'Pay \$30.00 to the ATG desk, then attach a screenshot of the payment. '
-          'The administrator reviews proofs manually and unlocks the room once approved.',
-      confirmLabel: 'Choose screenshot',
-    );
-    if (!proceed || !mounted) return;
-
-    XFile? proof;
-    try {
-      proof = await ImagePicker().pickImage(
-        source: ImageSource.gallery,
-        imageQuality: 85,
-      );
-    } catch (_) {
-      if (mounted) {
-        showMessage(
-          context,
-          'Could not open the gallery',
-          'Allow photo access for ATG and try again.',
-        );
-      }
-      return;
-    }
-    if (proof == null || !mounted) return;
-
     setState(() {
       _ordering = true;
       _pendingType = type;
     });
     try {
-      final url = await api.uploadImage(proof);
-      final purchase = await api.purchase(type, proofUrl: url);
-      if (!mounted) return;
-      await showMessage(
-        context,
-        'Request filed',
-        'Reference P-${purchase.id}. $label unlocks here once the administrator approves the proof.',
-        action: 'Done',
+      final paid = await Navigator.of(context).push<bool>(
+        MaterialPageRoute(
+          builder: (_) => PaymentCheckoutScreen(
+            type: type,
+            serviceName: '$label membership',
+            amount: 30,
+            prefillPhone: session.phone,
+          ),
+        ),
       );
-      if (mounted) await _load();
-    } on ApiException catch (e) {
-      if (mounted) showMessage(context, 'Could not file the purchase', e.message);
-    } catch (_) {
-      if (mounted) {
-        showMessage(
-          context,
-          'Could not file the purchase',
-          'Please check your connection and try again.',
-        );
+      if (!mounted) return;
+      if (paid == true) {
+        showToast(context, '$label unlocked');
+        await _load();
       }
     } finally {
       if (mounted) {
@@ -216,6 +185,20 @@ class _ProfileScreenState extends State<ProfileScreen> {
                           icon: Icons.settings_outlined,
                           title: 'Settings',
                           subtitle: 'Appearance and app preferences.',
+                        ),
+                      ),
+                      const SizedBox(height: 10),
+                      SurfaceCard(
+                        padding: const EdgeInsets.all(14),
+                        onTap: () => Navigator.of(context).push(
+                          MaterialPageRoute(
+                            builder: (_) => const PaymentHistoryScreen(),
+                          ),
+                        ),
+                        child: const _NavigationRow(
+                          icon: Icons.receipt_long_outlined,
+                          title: 'Payment history',
+                          subtitle: 'View gateway payment status and receipts.',
                         ),
                       ),
                       const SizedBox(height: 10),
@@ -411,7 +394,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
           ),
           const SizedBox(height: 8),
           const Text(
-            'VIP rooms are included with Deriv VIP or Weltrade VIP. Pay \$30.00 to the desk, attach the proof, and the rooms open after the administrator approves it.',
+            'VIP rooms are included with Deriv VIP or Weltrade VIP. Pay \$30.00 through EcoCash; the rooms unlock automatically after payment is confirmed.',
             style: AtgText.bodySmall,
           ),
           const SizedBox(height: 14),
@@ -451,7 +434,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
                   ),
                 ),
                 const SizedBox(width: 8),
-                const Text('Filing your proof…', style: AtgText.small),
+                const Text('Opening secure checkout…', style: AtgText.small),
               ],
             ),
           ],

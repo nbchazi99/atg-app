@@ -249,26 +249,63 @@ public class WalletService {
         purchases.save(p);
 
         if (approve) {
-            User user = users.findById(p.getUserId())
-                    .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "User not found"));
-            if (p.getType() == PurchaseRequest.Type.COURSE) {
-                Enrollment e = enrollments.findByUserIdAndCourseId(user.getId(), p.getCourseId())
-                        .orElseGet(Enrollment::new);
-                if (e.getId() == null) {
-                    e.setUserId(user.getId());
-                    e.setCourseId(p.getCourseId());
-                    enrollments.save(e);
-                }
-            } else if (p.getType() == PurchaseRequest.Type.VIP_DERIV) {
-                user.setMembership(User.Membership.DERIV_VIP);
-                users.save(user);
-            } else {
-                user.setMembership(User.Membership.WELTRADE_VIP);
-                users.save(user);
-            }
+            applyApprovedPurchase(p);
         }
         settle(p.getTransactionId(), approve);
         return p;
+    }
+
+    public void applyApprovedPurchase(PurchaseRequest purchase) {
+        User user = users.findById(purchase.getUserId())
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "User not found"));
+        if (purchase.getType() == PurchaseRequest.Type.COURSE) {
+            Enrollment enrollment = enrollments
+                    .findByUserIdAndCourseId(user.getId(), purchase.getCourseId())
+                    .orElseGet(Enrollment::new);
+            if (enrollment.getId() == null) {
+                enrollment.setUserId(user.getId());
+                enrollment.setCourseId(purchase.getCourseId());
+                enrollments.save(enrollment);
+            }
+        } else if (purchase.getType() == PurchaseRequest.Type.VIP_DERIV) {
+            user.setMembership(User.Membership.DERIV_VIP);
+            users.save(user);
+        } else {
+            user.setMembership(User.Membership.WELTRADE_VIP);
+            users.save(user);
+        }
+    }
+
+    public PurchaseRequest recordSettledGatewayPurchase(User user, PurchaseRequest.Type type,
+                                                        Long courseId, BigDecimal amount, String orderId) {
+        var existing = purchases.findByPaymentOrderId(orderId);
+        if (existing.isPresent()) return existing.get();
+
+        WalletTransaction transaction = new WalletTransaction();
+        transaction.setUserId(user.getId());
+        transaction.setType(WalletTransaction.Type.PURCHASE);
+        transaction.setDescription(type == PurchaseRequest.Type.COURSE
+                ? "Course purchase"
+                : (type == PurchaseRequest.Type.VIP_DERIV ? "Deriv VIP membership" : "Weltrade VIP membership"));
+        transaction.setAmount(amount);
+        transaction.setStatus(WalletTransaction.Status.COMPLETED);
+        transactions.save(transaction);
+
+        PurchaseRequest purchase = new PurchaseRequest();
+        purchase.setUserId(user.getId());
+        purchase.setType(type);
+        purchase.setCourseId(courseId);
+        purchase.setAmount(amount);
+        purchase.setProofUrl("dischub:" + orderId);
+        purchase.setPaymentOrderId(orderId);
+        purchase.setStatus(PurchaseRequest.Status.APPROVED);
+        purchase.setTransactionId(transaction.getId());
+        purchase.setReviewedAt(LocalDateTime.now(ZoneOffset.UTC));
+        purchase.setAdminNote("Paid via Dischub order " + orderId);
+        purchase = purchases.save(purchase);
+
+        applyApprovedPurchase(purchase);
+        return purchase;
     }
 
     private void settle(Long transactionId, boolean approve) {

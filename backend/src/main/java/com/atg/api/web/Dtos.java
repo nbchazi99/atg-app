@@ -104,4 +104,8 @@ public final class Dtos {
                               BigDecimal maxDeposit, BigDecimal minWithdraw, BigDecimal maxWithdraw, String fact,
                               String promotionTitle, String promotionBody, List<String> depositMethods,
                               List<String> withdrawalMethods) {}
+
+    public record PaymentIntentReq(@NotBlank String type, Long courseId, @NotBlank String senderPhone) {}
+
+    public record RefundReq(String note) {}
 }

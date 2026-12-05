@@ -905,3 +905,92 @@ class SupportKnowledgeEntry {
         updatedAt: _s(json['updatedAt']),
       );
 }
+
+class PaymentTx {
+  const PaymentTx({
+    required this.id,
+    required this.orderId,
+    required this.userId,
+    required this.type,
+    required this.serviceName,
+    required this.amount,
+    required this.currency,
+    required this.status,
+    required this.provider,
+    this.courseId,
+    this.sender,
+    this.statusReason,
+    this.receiptNo,
+    this.purchaseRequestId,
+    this.paidAmount,
+    this.paymentMethod,
+    this.gatewayTimestamp,
+    this.ecocashStatus,
+    this.refundNote,
+    this.createdAt,
+    this.paidAt,
+    this.refundedAt,
+  });
+
+  final int id;
+  final String orderId;
+  final int userId;
+  final String type;
+  final String serviceName;
+  final double amount;
+  final String currency;
+  final String status;
+  final String provider;
+  final int? courseId;
+  final String? sender;
+  final String? statusReason;
+  final String? receiptNo;
+  final int? purchaseRequestId;
+  final double? paidAmount;
+  final String? paymentMethod;
+  final String? gatewayTimestamp;
+  final String? ecocashStatus;
+  final String? refundNote;
+  final String? createdAt;
+  final String? paidAt;
+  final String? refundedAt;
+
+  bool get isPaid => status == 'SUCCESS';
+
+  String get statusLabel => switch (status) {
+    'SUCCESS' => 'PAID',
+    'CREATED' => 'STARTED',
+    'PROCESSING' => 'PENDING',
+    'FAILED' => 'FAILED',
+    'EXPIRED' => 'EXPIRED',
+    'REFUNDED' => 'REFUNDED',
+    _ => status,
+  };
+
+  factory PaymentTx.fromJson(Map<String, dynamic> json) => PaymentTx(
+    id: _i(json['id']),
+    orderId: _s(json['orderId']) ?? '',
+    userId: _i(json['userId']),
+    type: _s(json['type']) ?? '',
+    serviceName: _s(json['serviceName']) ?? '',
+    amount: _d(json['amount']),
+    currency: _s(json['currency']) ?? 'USD',
+    status: _s(json['status']) ?? 'CREATED',
+    provider: _s(json['provider']) ?? 'dischub',
+    courseId: json['courseId'] == null ? null : _i(json['courseId']),
+    sender: _s(json['sender']),
+    statusReason: _s(json['statusReason']),
+    receiptNo: _s(json['receiptNo']),
+    purchaseRequestId: json['purchaseRequestId'] == null
+        ? null
+        : _i(json['purchaseRequestId']),
+    paidAmount: json['paidAmount'] == null ? null : _d(json['paidAmount']),
+    paymentMethod: _s(json['paymentMethod']),
+    gatewayTimestamp: _s(json['gatewayTimestamp']),
+    ecocashStatus: _s(json['ecocashStatus']),
+    refundNote: _s(json['refundNote']),
+    createdAt: _s(json['createdAt']),
+    paidAt: _s(json['paidAt']),
+    refundedAt: _s(json['refundedAt']),
+  );
+}

@@ -17,3 +17,16 @@ gradle bootRun
 ```
 
 Configure `GOOGLE_APPLICATION_CREDENTIALS` for Firebase Admin, `ATG_UPLOAD_DIR` for persistent uploads, and `ATG_BASE_URL` to the public HTTPS API origin when running outside Render.
+
+## In-app EcoCash checkout
+
+Paid courses and VIP memberships use Dischub's non-redirect EcoCash flow. The customer enters the
+number that should receive the EcoCash prompt, approves it on their phone, and stays in the app while
+checkout polls the API. The API verifies payment directly with Dischub before recording the purchase
+or unlocking the course or membership; browser responses and callbacks do not settle payments.
+
+Configure `DISCHUB_BASE_URL`, `DISCHUB_API_KEY`, `DISCHUB_RECIPIENT`, and
+`DISCHUB_RECIPIENT_NAME` as backend environment variables. Keep the API key and Firebase
+credentials in the server's environment or secret manager, never in the app or repository.
+Dischub has no sandbox in this integration, so production checkout tests can send real payment
+prompts.
