@@ -390,6 +390,8 @@ class _ProfileScreenState extends State<ProfileScreen> {
 
   Widget _membershipCard() {
     final membership = session.membership;
+    final hasDeriv = hasVipMembership(membership, 'DERIV_VIP');
+    final hasWeltrade = hasVipMembership(membership, 'WELTRADE_VIP');
     final settings = _settings;
     final derivPrice = settings?.derivVipPrice ?? 0;
     final weltradePrice = settings?.weltradeVipPrice ?? 0;
@@ -425,9 +427,9 @@ class _ProfileScreenState extends State<ProfileScreen> {
                   price: derivPrice > 0
                       ? money(derivPrice)
                       : 'Price unavailable',
-                  active: membership == 'DERIV_VIP',
+                  active: hasDeriv,
                   busy: _pendingType == 'VIP_DERIV',
-                  onTap: membership == 'DERIV_VIP' ||
+                  onTap: hasDeriv ||
                           settings == null ||
                           derivPrice <= 0
                       ? null
@@ -441,9 +443,9 @@ class _ProfileScreenState extends State<ProfileScreen> {
                   price: weltradePrice > 0
                       ? money(weltradePrice)
                       : 'Price unavailable',
-                  active: membership == 'WELTRADE_VIP',
+                  active: hasWeltrade,
                   busy: _pendingType == 'VIP_WELTRADE',
-                  onTap: membership == 'WELTRADE_VIP' ||
+                  onTap: hasWeltrade ||
                           settings == null ||
                           weltradePrice <= 0
                       ? null

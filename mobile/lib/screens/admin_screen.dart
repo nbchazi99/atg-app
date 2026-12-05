@@ -324,6 +324,7 @@ class _AdminScreenState extends State<AdminScreen> {
     var selected = switch (user.membership) {
       'DERIV_VIP' => 1,
       'WELTRADE_VIP' => 2,
+      'BOTH_VIP' => 3,
       _ => 0,
     };
     final saved = await showDialog<bool>(
@@ -353,6 +354,11 @@ class _AdminScreenState extends State<AdminScreen> {
                   title: 'Weltrade VIP',
                   subtitle: 'Unlocks the Weltrade VIP room',
                   badge: 'W',
+                ),
+                OptionTile(
+                  title: 'Deriv + Weltrade VIP',
+                  subtitle: 'Unlocks both VIP rooms',
+                  badge: 'D+W',
                 ),
               ],
               selected: selected,
@@ -385,7 +391,7 @@ class _AdminScreenState extends State<AdminScreen> {
       ),
     );
     if (saved != true || !mounted) return;
-    const values = ['NONE', 'DERIV_VIP', 'WELTRADE_VIP'];
+    const values = ['NONE', 'DERIV_VIP', 'WELTRADE_VIP', 'BOTH_VIP'];
     try {
       await api.setMembership(user.id, values[selected]);
       if (!mounted) return;

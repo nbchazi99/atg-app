@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../api.dart';
 import '../app_state.dart';
+import '../format.dart';
 import '../models.dart';
 import '../realtime.dart';
 import '../responsive.dart';
@@ -68,7 +69,7 @@ class _SignalsScreenState extends State<SignalsScreen> {
         final requiredMembership = audience == 'DERIV VIP'
             ? 'DERIV_VIP'
             : 'WELTRADE_VIP';
-        if (session.membership != requiredMembership) {
+        if (!hasVipMembership(session.membership, requiredMembership)) {
           setState(() {
             _items = const [];
             _loading = false;

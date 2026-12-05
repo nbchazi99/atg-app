@@ -115,7 +115,7 @@ public class PaymentService {
             User.Membership wanted = type == PaymentTransaction.Type.VIP_DERIV
                     ? User.Membership.DERIV_VIP
                     : User.Membership.WELTRADE_VIP;
-            if (user.getMembership() == wanted) {
+            if (user.hasMembership(wanted)) {
                 throw bad("You already hold an active " + label(type) + " membership");
             }
             serviceName = label(type) + " membership";

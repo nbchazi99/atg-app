@@ -114,7 +114,15 @@ void main() {
   test('membership labels match the API values', () {
     expect(membershipLabel('DERIV_VIP'), 'Deriv VIP');
     expect(membershipLabel('WELTRADE_VIP'), 'Weltrade VIP');
+    expect(membershipLabel('BOTH_VIP'), 'Deriv + Weltrade VIP');
     expect(membershipLabel('NONE'), 'No membership');
+  });
+
+  test('combined VIP membership grants access to both floors only', () {
+    expect(hasVipMembership('BOTH_VIP', 'DERIV_VIP'), isTrue);
+    expect(hasVipMembership('BOTH_VIP', 'WELTRADE_VIP'), isTrue);
+    expect(hasVipMembership('DERIV_VIP', 'WELTRADE_VIP'), isFalse);
+    expect(hasVipMembership('NONE', 'DERIV_VIP'), isFalse);
   });
 
   test('greeting follows the local hour', () {

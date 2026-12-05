@@ -6,7 +6,7 @@ import java.time.ZoneOffset;
 public class User {
 
     public enum Role { USER, ADMIN }
-    public enum Membership { NONE, DERIV_VIP, WELTRADE_VIP }
+    public enum Membership { NONE, DERIV_VIP, WELTRADE_VIP, BOTH_VIP }
 
     private Long id;
 
@@ -40,6 +40,22 @@ public class User {
     public void setRole(Role role) { this.role = role; }
     public Membership getMembership() { return membership; }
     public void setMembership(Membership membership) { this.membership = membership; }
+    public boolean hasMembership(Membership required) {
+        return membership != null && required != null
+                && (membership == required
+                || (membership == Membership.BOTH_VIP
+                && (required == Membership.DERIV_VIP || required == Membership.WELTRADE_VIP)));
+    }
+    public void grantMembership(Membership granted) {
+        if (granted != Membership.DERIV_VIP && granted != Membership.WELTRADE_VIP) {
+            throw new IllegalArgumentException("Only a specific VIP membership can be granted");
+        }
+        if (membership == null || membership == Membership.NONE) {
+            membership = granted;
+        } else if (membership != granted && membership != Membership.BOTH_VIP) {
+            membership = Membership.BOTH_VIP;
+        }
+    }
     public int getPoints() { return points; }
     public void setPoints(int points) { this.points = points; }
     public int getTokenVersion() { return tokenVersion; }

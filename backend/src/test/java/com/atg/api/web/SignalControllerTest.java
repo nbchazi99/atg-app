@@ -56,6 +56,9 @@ class SignalControllerTest {
 
         member.setMembership(User.Membership.WELTRADE_VIP);
         assertThat(controller.list(null, null)).containsExactly(open, weltrade);
+
+        member.setMembership(User.Membership.BOTH_VIP);
+        assertThat(controller.list(null, null)).containsExactly(open, deriv, weltrade);
     }
 
     private static Signal signal(String roomLabel) {

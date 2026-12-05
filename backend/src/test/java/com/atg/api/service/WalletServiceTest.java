@@ -56,4 +56,28 @@ class WalletServiceTest {
         verify(purchases, never()).save(any(PurchaseRequest.class));
         verify(transactions, never()).save(any());
     }
+
+    @Test
+    void approvingSecondVipMembershipPreservesTheFirst() {
+        PurchaseRequestRepository purchases = mock(PurchaseRequestRepository.class);
+        WalletTransactionRepository transactions = mock(WalletTransactionRepository.class);
+        UserRepository users = mock(UserRepository.class);
+        User user = new User();
+        user.setId(7L);
+        user.setMembership(User.Membership.DERIV_VIP);
+        PurchaseRequest purchase = new PurchaseRequest();
+        purchase.setUserId(7L);
+        purchase.setType(PurchaseRequest.Type.VIP_WELTRADE);
+        when(users.findById(7L)).thenReturn(Optional.of(user));
+
+        WalletService service = new WalletService(
+                mock(AppSettingsRepository.class), mock(DepositRequestRepository.class),
+                mock(WithdrawalRequestRepository.class), purchases, transactions,
+                mock(CourseRepository.class), mock(EnrollmentRepository.class), users);
+
+        service.applyApprovedPurchase(purchase);
+
+        assertEquals(User.Membership.BOTH_VIP, user.getMembership());
+        verify(users).save(user);
+    }
 }

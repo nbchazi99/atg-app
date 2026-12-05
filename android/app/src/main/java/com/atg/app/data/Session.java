@@ -108,6 +108,7 @@ public class Session {
         switch (membership()) {
             case "DERIV_VIP": return "Deriv VIP";
             case "WELTRADE_VIP": return "Weltrade VIP";
+            case "BOTH_VIP": return "Deriv + Weltrade VIP";
             default: return "No membership";
         }
     }

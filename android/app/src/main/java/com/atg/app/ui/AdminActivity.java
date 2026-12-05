@@ -285,8 +285,8 @@ public class AdminActivity extends AppCompatActivity {
     }
 
     private void manageMembership(Models.User user) {
-        String[] options = {"No membership", "Deriv VIP", "Weltrade VIP"};
-        String[] values = {"NONE", "DERIV_VIP", "WELTRADE_VIP"};
+        String[] options = {"No membership", "Deriv VIP", "Weltrade VIP", "Deriv + Weltrade VIP"};
+        String[] values = {"NONE", "DERIV_VIP", "WELTRADE_VIP", "BOTH_VIP"};
         int checked = 0;
         for (int i = 0; i < values.length; i++) {
             if (values[i].equals(user.membership)) checked = i;

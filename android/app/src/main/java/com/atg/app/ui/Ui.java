@@ -144,6 +144,13 @@ public final class Ui {
     public static String membershipLabel(String membership) {
         if ("DERIV_VIP".equals(membership)) return "Deriv VIP";
         if ("WELTRADE_VIP".equals(membership)) return "Weltrade VIP";
+        if ("BOTH_VIP".equals(membership)) return "Deriv + Weltrade VIP";
         return "No membership";
+    }
+
+    public static boolean hasVipMembership(String membership, String required) {
+        return required.equals(membership)
+                || ("BOTH_VIP".equals(membership)
+                && ("DERIV_VIP".equals(required) || "WELTRADE_VIP".equals(required)));
     }
 }

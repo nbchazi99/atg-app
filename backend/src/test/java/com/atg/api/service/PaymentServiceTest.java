@@ -69,6 +69,40 @@ class PaymentServiceTest {
     }
 
     @Test
+    void allowsCheckoutForTheOtherVipMembership() {
+        PaymentTransactionRepository payments = mock(PaymentTransactionRepository.class);
+        UserRepository users = mock(UserRepository.class);
+        PushTokenRepository pushTokens = mock(PushTokenRepository.class);
+        WalletService wallet = mock(WalletService.class);
+        DischubClient gateway = mock(DischubClient.class);
+        User user = new User();
+        user.setId(7L);
+        user.setMembership(User.Membership.DERIV_VIP);
+        AppSettings settings = new AppSettings();
+        settings.setWeltradeVipPrice(new BigDecimal("24.50"));
+
+        when(wallet.settings()).thenReturn(settings);
+        when(payments.findByUserId(7L)).thenReturn(List.of());
+        when(payments.save(any(PaymentTransaction.class))).thenAnswer(invocation -> {
+            PaymentTransaction saved = invocation.getArgument(0);
+            saved.setId(8L);
+            return saved;
+        });
+        when(gateway.createOrder(anyString(), eq("+263771234567"),
+                eq(new BigDecimal("24.50")), eq("+263771234567")))
+                .thenReturn(new DischubClient.OrderCreated(true, "ok", "pending"));
+
+        PaymentService.Checkout checkout = service(payments, users, pushTokens, wallet, gateway)
+                .createIntent(user, new Dtos.PaymentIntentReq(
+                        "VIP_WELTRADE", null, "+263771234567"));
+
+        assertEquals(PaymentTransaction.Status.PROCESSING, checkout.order().getStatus());
+        assertEquals(User.Membership.DERIV_VIP, user.getMembership());
+        verify(gateway).createOrder(anyString(), eq("+263771234567"),
+                eq(new BigDecimal("24.50")), eq("+263771234567"));
+    }
+
+    @Test
     void settlesOnlyAfterProviderConfirmsAndOnlyOnce() {
         PaymentTransactionRepository payments = mock(PaymentTransactionRepository.class);
         UserRepository users = mock(UserRepository.class);

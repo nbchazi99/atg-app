@@ -22,8 +22,16 @@ public final class MembershipAccess {
 
     public static boolean canAccess(User user, String requiredMembership) {
         if (requiredMembership == null || user.getRole() == User.Role.ADMIN) return true;
-        return user.getMembership() != null
-                && requiredMembership.equals(user.getMembership().name());
+        return userHasMembership(user, requiredMembership);
+    }
+
+    public static boolean userHasMembership(User user, String requiredMembership) {
+        if (user == null || requiredMembership == null) return false;
+        try {
+            return user.hasMembership(User.Membership.valueOf(requiredMembership));
+        } catch (IllegalArgumentException e) {
+            return false;
+        }
     }
 
     public static void requireAccess(User user, String requiredMembership, String resourceName) {

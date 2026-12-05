@@ -67,9 +67,17 @@ String membershipLabel(String? membership) {
       return 'Deriv VIP';
     case 'WELTRADE_VIP':
       return 'Weltrade VIP';
+    case 'BOTH_VIP':
+      return 'Deriv + Weltrade VIP';
     default:
       return 'No membership';
   }
+}
+
+bool hasVipMembership(String? membership, String required) {
+  return membership == required ||
+      (membership == 'BOTH_VIP' &&
+          (required == 'DERIV_VIP' || required == 'WELTRADE_VIP'));
 }
 
 String trimNumber(num value) {

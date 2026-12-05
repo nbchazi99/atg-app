@@ -107,8 +107,8 @@ public class ProfileActivity extends AppCompatActivity {
 
     private void applyMembershipButtons() {
         String current = session.membership();
-        boolean deriv = "DERIV_VIP".equals(current);
-        boolean weltrade = "WELTRADE_VIP".equals(current);
+        boolean deriv = Ui.hasVipMembership(current, "DERIV_VIP");
+        boolean weltrade = Ui.hasVipMembership(current, "WELTRADE_VIP");
         boolean hasDerivPrice = pricingSettings != null && pricingSettings.derivVipPrice > 0;
         boolean hasWeltradePrice = pricingSettings != null && pricingSettings.weltradeVipPrice > 0;
         buyDeriv.setEnabled(!deriv && !ordering && hasDerivPrice);

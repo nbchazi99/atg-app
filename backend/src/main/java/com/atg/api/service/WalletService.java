@@ -285,10 +285,10 @@ public class WalletService {
                 enrollments.save(enrollment);
             }
         } else if (purchase.getType() == PurchaseRequest.Type.VIP_DERIV) {
-            user.setMembership(User.Membership.DERIV_VIP);
+            user.grantMembership(User.Membership.DERIV_VIP);
             users.save(user);
         } else {
-            user.setMembership(User.Membership.WELTRADE_VIP);
+            user.grantMembership(User.Membership.WELTRADE_VIP);
             users.save(user);
         }
     }
