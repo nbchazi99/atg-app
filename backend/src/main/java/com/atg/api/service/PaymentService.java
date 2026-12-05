@@ -30,6 +30,7 @@ import java.util.Comparator;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
 
 /**
@@ -145,9 +146,9 @@ public class PaymentService {
         order.setStatus(PaymentTransaction.Status.CREATED);
         order.setCreatedAt(now());
         order = payments.save(order);
-        // The provider reference doubles as the receipt reference; keep it short
-        // (Dischub allows at most 30 characters).
-        order.setOrderId("PMT" + order.getId());
+        // Keep provider references unique across database resets and other
+        // integrations sharing the Dischub account (maximum 30 characters).
+        order.setOrderId(newProviderOrderId());
         order = payments.save(order);
 
         // Non-redirect integration (ecocash.md): the order pushes an EcoCash
@@ -169,6 +170,13 @@ public class PaymentService {
         order.setUpdatedAt(now());
         order = payments.save(order);
         return new Checkout(order, created.ecocashStatus());
+    }
+
+    private static String newProviderOrderId() {
+        return "PMT" + UUID.randomUUID().toString()
+                .replace("-", "")
+                .substring(0, 27)
+                .toUpperCase(Locale.ROOT);
     }
 
     // ------------------------------------------------------------------- read

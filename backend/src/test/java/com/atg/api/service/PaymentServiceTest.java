@@ -13,13 +13,16 @@ import com.atg.api.realtime.RealtimeHub;
 import com.atg.api.web.Dtos;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import org.junit.jupiter.api.Test;
+import org.mockito.ArgumentCaptor;
 
 import java.math.BigDecimal;
 import java.util.List;
 import java.util.Optional;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.ArgumentMatchers.isNull;
 import static org.mockito.Mockito.mock;
@@ -49,7 +52,7 @@ class PaymentServiceTest {
             saved.setId(7L);
             return saved;
         });
-        when(gateway.createOrder(eq("PMT7"), eq("+263771234567"),
+        when(gateway.createOrder(anyString(), eq("+263771234567"),
                 eq(new BigDecimal("24.50")), eq("+263771234567")))
                 .thenReturn(new DischubClient.OrderCreated(true, "ok", "pending"));
 
@@ -58,8 +61,11 @@ class PaymentServiceTest {
                         "VIP_DERIV", null, "+263771234567"));
 
         assertEquals(new BigDecimal("24.50"), checkout.order().getAmount());
-        verify(gateway).createOrder("PMT7", "+263771234567",
-                new BigDecimal("24.50"), "+263771234567");
+        ArgumentCaptor<String> orderId = ArgumentCaptor.forClass(String.class);
+        verify(gateway).createOrder(orderId.capture(), eq("+263771234567"),
+                eq(new BigDecimal("24.50")), eq("+263771234567"));
+        assertEquals(orderId.getValue(), checkout.order().getOrderId());
+        assertTrue(orderId.getValue().matches("PMT[A-F0-9]{27}"));
     }
 
     @Test
