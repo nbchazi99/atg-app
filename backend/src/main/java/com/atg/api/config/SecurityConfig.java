@@ -54,6 +54,8 @@ public class SecurityConfig implements WebMvcConfigurer {
                                 "/api/support/conversations/*/attachments",
                                 "/api/payments/webhook/dischub",
                                 "/uploads/**", "/error", "/h2-console/**", "/ws").permitAll()
+                        .requestMatchers(HttpMethod.POST, "/api/auth/register", "/api/auth/login",
+                                "/api/auth/password-reset/request", "/api/auth/password-reset/confirm").permitAll()
                         .requestMatchers("/api/admin/**").hasRole("ADMIN")
                         .anyRequest().authenticated())
                 .addFilterBefore(jwtFilter, UsernamePasswordAuthenticationFilter.class);
