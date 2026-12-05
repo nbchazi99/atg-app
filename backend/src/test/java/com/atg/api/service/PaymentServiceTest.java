@@ -110,6 +110,29 @@ class PaymentServiceTest {
                 any(User.class), any(PurchaseRequest.Type.class), any(), any(BigDecimal.class), any());
     }
 
+    @Test
+    void unknownProviderStatusDoesNotSettleOrder() {
+        PaymentTransactionRepository payments = mock(PaymentTransactionRepository.class);
+        UserRepository users = mock(UserRepository.class);
+        PushTokenRepository pushTokens = mock(PushTokenRepository.class);
+        WalletService wallet = mock(WalletService.class);
+        DischubClient gateway = mock(DischubClient.class);
+        PaymentTransaction order = openVipOrder();
+
+        when(payments.findByOrderId("PMT7")).thenReturn(Optional.of(order));
+        when(payments.save(any(PaymentTransaction.class)))
+                .thenAnswer(invocation -> invocation.getArgument(0));
+        when(gateway.fetchStatus("PMT7")).thenReturn(new DischubClient.ProviderStatus(
+                true, "completed", null, "USD", new BigDecimal("30.00"),
+                "+263771234567", "ecocash", null, "{}", null));
+
+        PaymentTransaction result = service(payments, users, pushTokens, wallet, gateway).verify(order);
+
+        assertEquals(PaymentTransaction.Status.PROCESSING, result.getStatus());
+        verify(wallet, never()).recordSettledGatewayPurchase(
+                any(User.class), any(PurchaseRequest.Type.class), any(), any(BigDecimal.class), any());
+    }
+
     private static PaymentService service(PaymentTransactionRepository payments, UserRepository users,
                                           PushTokenRepository pushTokens, WalletService wallet,
                                           DischubClient gateway) {

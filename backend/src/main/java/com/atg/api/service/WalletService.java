@@ -279,7 +279,13 @@ public class WalletService {
     public PurchaseRequest recordSettledGatewayPurchase(User user, PurchaseRequest.Type type,
                                                         Long courseId, BigDecimal amount, String orderId) {
         var existing = purchases.findByPaymentOrderId(orderId);
-        if (existing.isPresent()) return existing.get();
+        if (existing.isPresent()) {
+            PurchaseRequest purchase = existing.get();
+            if (purchase.getStatus() == PurchaseRequest.Status.APPROVED) {
+                applyApprovedPurchase(purchase);
+            }
+            return purchase;
+        }
 
         WalletTransaction transaction = new WalletTransaction();
         transaction.setUserId(user.getId());

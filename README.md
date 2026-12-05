@@ -29,5 +29,6 @@ or unlocking the course or membership; browser responses and callbacks do not se
 Configure `DISCHUB_BASE_URL`, `DISCHUB_API_KEY`, `DISCHUB_RECIPIENT`, and
 `DISCHUB_RECIPIENT_NAME` as backend environment variables. Keep the API key and Firebase
 credentials in the server's environment or secret manager, never in the app or repository.
-Dischub has no sandbox in this integration, so production checkout tests can send real payment
-prompts.
+Dischub's non-redirect API does not support a test mode or `callback_url`; the app polls the
+provider from the backend, which verifies the amount and currency before settling the purchase.
+Production checkout tests send real payment prompts.

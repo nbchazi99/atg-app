@@ -235,6 +235,16 @@ public class PaymentService {
             if (st.isFailed()) {
                 return markFailed(current, st.reason() == null ? "Payment failed at the gateway" : st.reason());
             }
+            if (!st.isSuccess()) {
+                if (current.getStatus() == PaymentTransaction.Status.CREATED) {
+                    current.setStatus(PaymentTransaction.Status.PROCESSING);
+                }
+                current.setStatusReason("Dischub returned an unrecognized payment status");
+                current.setUpdatedAt(now());
+                log.warn("Dischub returned unrecognized status '{}' for order {}",
+                        st.status(), current.getOrderId());
+                return payments.save(current);
+            }
 
             // Success at the gateway — verify the money matches what we asked for.
             //
