@@ -593,6 +593,8 @@ class Settings {
     required this.maxDeposit,
     required this.minWithdraw,
     required this.maxWithdraw,
+    required this.derivVipPrice,
+    required this.weltradeVipPrice,
     required this.fact,
     required this.promotionTitle,
     required this.promotionBody,
@@ -607,6 +609,8 @@ class Settings {
   final double maxDeposit;
   final double minWithdraw;
   final double maxWithdraw;
+  final double derivVipPrice;
+  final double weltradeVipPrice;
   final String fact;
   final String promotionTitle;
   final String promotionBody;
@@ -623,6 +627,8 @@ class Settings {
     maxDeposit: _d(json['maxDeposit']),
     minWithdraw: _d(json['minWithdraw']),
     maxWithdraw: json['maxWithdraw'] == null ? 454 : _d(json['maxWithdraw']),
+    derivVipPrice: _d(json['derivVipPrice']),
+    weltradeVipPrice: _d(json['weltradeVipPrice']),
     fact: _s(json['fact']) ?? '',
     promotionTitle: _s(json['promotionTitle']) ?? '',
     promotionBody: _s(json['promotionBody']) ?? '',

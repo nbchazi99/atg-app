@@ -38,6 +38,8 @@ class _AdminScreenState extends State<AdminScreen> {
   final _maxDeposit = TextEditingController();
   final _minWithdraw = TextEditingController();
   final _maxWithdraw = TextEditingController();
+  final _derivVipPrice = TextEditingController();
+  final _weltradeVipPrice = TextEditingController();
   final _fact = TextEditingController();
   final _promoTitle = TextEditingController();
   final _promoBody = TextEditingController();
@@ -90,6 +92,8 @@ class _AdminScreenState extends State<AdminScreen> {
     _maxDeposit.dispose();
     _minWithdraw.dispose();
     _maxWithdraw.dispose();
+    _derivVipPrice.dispose();
+    _weltradeVipPrice.dispose();
     _fact.dispose();
     _promoTitle.dispose();
     _promoBody.dispose();
@@ -180,6 +184,8 @@ class _AdminScreenState extends State<AdminScreen> {
     _maxDeposit.text = trimNumber(s.maxDeposit);
     _minWithdraw.text = trimNumber(s.minWithdraw);
     _maxWithdraw.text = trimNumber(s.maxWithdraw);
+    _derivVipPrice.text = trimNumber(s.derivVipPrice);
+    _weltradeVipPrice.text = trimNumber(s.weltradeVipPrice);
     _fact.text = s.fact;
     _promoTitle.text = s.promotionTitle;
     _promoBody.text = s.promotionBody;
@@ -545,6 +551,8 @@ class _AdminScreenState extends State<AdminScreen> {
         'maxDeposit': parseAmount(_maxDeposit.text, 454),
         'minWithdraw': parseAmount(_minWithdraw.text, 5),
         'maxWithdraw': parseAmount(_maxWithdraw.text, 454),
+        'derivVipPrice': parseAmount(_derivVipPrice.text, 0),
+        'weltradeVipPrice': parseAmount(_weltradeVipPrice.text, 0),
         'fact': _fact.text.trim(),
         'promotionTitle': _promoTitle.text.trim(),
         'promotionBody': _promoBody.text.trim(),
@@ -1262,6 +1270,32 @@ class _AdminScreenState extends State<AdminScreen> {
               child: AtgField(
                 controller: _maxWithdraw,
                 label: 'Max withdrawal',
+                keyboardType: const TextInputType.numberWithOptions(
+                  decimal: true,
+                ),
+              ),
+            ),
+          ],
+        ),
+        const SizedBox(height: 22),
+        const SectionLabel('VIP MEMBERSHIP PRICES (USD)'),
+        const SizedBox(height: 10),
+        Row(
+          children: [
+            Expanded(
+              child: AtgField(
+                controller: _derivVipPrice,
+                label: 'Deriv VIP price',
+                keyboardType: const TextInputType.numberWithOptions(
+                  decimal: true,
+                ),
+              ),
+            ),
+            const SizedBox(width: 10),
+            Expanded(
+              child: AtgField(
+                controller: _weltradeVipPrice,
+                label: 'Weltrade VIP price',
                 keyboardType: const TextInputType.numberWithOptions(
                   decimal: true,
                 ),

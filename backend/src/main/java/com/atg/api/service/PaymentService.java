@@ -1,5 +1,6 @@
 package com.atg.api.service;
 
+import com.atg.api.model.AppSettings;
 import com.atg.api.model.Course;
 import com.atg.api.model.Enrollment;
 import com.atg.api.model.PaymentTransaction;
@@ -106,7 +107,10 @@ public class PaymentService {
             courseId = course.getId();
             serviceName = "Course: " + course.getTitle();
         } else {
-            amount = BigDecimal.valueOf(30);
+            AppSettings settings = wallet.settings();
+            amount = type == PaymentTransaction.Type.VIP_DERIV
+                    ? settings.getDerivVipPrice()
+                    : settings.getWeltradeVipPrice();
             User.Membership wanted = type == PaymentTransaction.Type.VIP_DERIV
                     ? User.Membership.DERIV_VIP
                     : User.Membership.WELTRADE_VIP;
@@ -115,7 +119,7 @@ public class PaymentService {
             }
             serviceName = label(type) + " membership";
         }
-        if (amount.signum() <= 0) throw bad("This item has no price configured");
+        if (amount == null || amount.signum() <= 0) throw bad("This item has no price configured");
         if (amount.compareTo(MAX_AMOUNT) >= 0) throw bad("Amount must be less than $100,000");
 
         // Duplicate-payment protection: only one live order per user and type.

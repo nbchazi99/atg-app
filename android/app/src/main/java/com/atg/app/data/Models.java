@@ -284,6 +284,8 @@ public class Models {
         public double maxDeposit;
         public double minWithdraw;
         public double maxWithdraw;
+        public double derivVipPrice;
+        public double weltradeVipPrice;
         public int pointsPerReferral;
         public String fact;
         public String promotionTitle;
@@ -360,6 +362,8 @@ public class Models {
         public Double maxDeposit;
         public Double minWithdraw;
         public Double maxWithdraw;
+        public Double derivVipPrice;
+        public Double weltradeVipPrice;
         public String fact;
         public String promotionTitle;
         public String promotionBody;

@@ -53,6 +53,22 @@ class DataSeederTest {
         assertThat(current.isWithdrawFeeMigrated()).isTrue();
     }
 
+    @Test
+    void initializesMissingVipPricesWithoutOverwritingConfiguredPrices() {
+        AppSettings current = new AppSettings();
+        current.setDerivVipPrice(null);
+        current.setWeltradeVipPrice(new BigDecimal("42.50"));
+        AppSettingsRepository settings = mock(AppSettingsRepository.class);
+        when(settings.findById(1L)).thenReturn(Optional.of(current));
+        when(settings.save(any(AppSettings.class))).thenAnswer(invocation -> invocation.getArgument(0));
+
+        seeder(settings).run();
+
+        assertThat(current.getDerivVipPrice()).isEqualByComparingTo("30");
+        assertThat(current.getWeltradeVipPrice()).isEqualByComparingTo("42.50");
+        verify(settings).save(current);
+    }
+
     private static DataSeeder seeder(AppSettingsRepository settings) {
         UserRepository users = mock(UserRepository.class);
         when(users.count()).thenReturn(1L);

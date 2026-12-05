@@ -47,6 +47,14 @@ public class DataSeeder implements CommandLineRunner {
             currentSettings.setWithdrawalMethods(List.of("EcoCash"));
             saveSettings = true;
         }
+        if (currentSettings.getDerivVipPrice() == null) {
+            currentSettings.setDerivVipPrice(AppSettings.DEFAULT_VIP_PRICE);
+            saveSettings = true;
+        }
+        if (currentSettings.getWeltradeVipPrice() == null) {
+            currentSettings.setWeltradeVipPrice(AppSettings.DEFAULT_VIP_PRICE);
+            saveSettings = true;
+        }
         if (!currentSettings.isDepositMinimumMigrated()) {
             if (currentSettings.getMinDeposit() == null
                     || currentSettings.getMinDeposit().compareTo(BigDecimal.valueOf(12.50)) == 0

@@ -33,8 +33,10 @@ public class ProfileActivity extends AppCompatActivity {
 
     private Session session;
     private TextView avatar, name, email, membership, points, role, purchases, serverValue, txEmpty;
+    private TextView derivVipPriceText, weltradeVipPriceText;
     private MaterialButton buyDeriv, buyWeltrade, adminButton;
     private Adapters.TxAdapter txAdapter;
+    private Models.SettingsRes pricingSettings;
     private boolean ordering;
     private String pendingType;
 
@@ -63,6 +65,8 @@ public class ProfileActivity extends AppCompatActivity {
         txEmpty = findViewById(R.id.tvProfileTxEmpty);
         buyDeriv = findViewById(R.id.btnBuyDeriv);
         buyWeltrade = findViewById(R.id.btnBuyWeltrade);
+        derivVipPriceText = findViewById(R.id.tvDerivVipPrice);
+        weltradeVipPriceText = findViewById(R.id.tvWeltradeVipPrice);
         adminButton = findViewById(R.id.btnAdminDashboard);
 
         RecyclerView txList = findViewById(R.id.rvProfileTx);
@@ -86,6 +90,7 @@ public class ProfileActivity extends AppCompatActivity {
         loadProfile();
         loadWallet();
         loadPurchases();
+        loadSettings();
     }
 
     private void render() {
@@ -104,10 +109,43 @@ public class ProfileActivity extends AppCompatActivity {
         String current = session.membership();
         boolean deriv = "DERIV_VIP".equals(current);
         boolean weltrade = "WELTRADE_VIP".equals(current);
-        buyDeriv.setEnabled(!deriv && !ordering);
+        boolean hasDerivPrice = pricingSettings != null && pricingSettings.derivVipPrice > 0;
+        boolean hasWeltradePrice = pricingSettings != null && pricingSettings.weltradeVipPrice > 0;
+        buyDeriv.setEnabled(!deriv && !ordering && hasDerivPrice);
         buyDeriv.setText(deriv ? "Active membership" : "Pay proof and join");
-        buyWeltrade.setEnabled(!weltrade && !ordering);
+        buyWeltrade.setEnabled(!weltrade && !ordering && hasWeltradePrice);
         buyWeltrade.setText(weltrade ? "Active membership" : "Pay proof and join");
+    }
+
+    private void loadSettings() {
+        ApiClient.api().settings().enqueue(new Callback<>() {
+            @Override
+            public void onResponse(@NonNull Call<Models.SettingsRes> call,
+                                   @NonNull Response<Models.SettingsRes> response) {
+                Models.SettingsRes settings = response.body();
+                if (!response.isSuccessful() || settings == null) {
+                    derivVipPriceText.setText("Price unavailable");
+                    weltradeVipPriceText.setText("Price unavailable");
+                    pricingSettings = null;
+                    applyMembershipButtons();
+                    return;
+                }
+                pricingSettings = settings;
+                derivVipPriceText.setText(settings.derivVipPrice > 0
+                        ? Ui.money(settings.derivVipPrice) : "Not for sale");
+                weltradeVipPriceText.setText(settings.weltradeVipPrice > 0
+                        ? Ui.money(settings.weltradeVipPrice) : "Not for sale");
+                applyMembershipButtons();
+            }
+
+            @Override
+            public void onFailure(@NonNull Call<Models.SettingsRes> call, @NonNull Throwable t) {
+                derivVipPriceText.setText("Price unavailable");
+                weltradeVipPriceText.setText("Price unavailable");
+                pricingSettings = null;
+                applyMembershipButtons();
+            }
+        });
     }
 
     private void loadProfile() {
@@ -186,9 +224,17 @@ public class ProfileActivity extends AppCompatActivity {
     private void beginMembership(String membershipType) {
         if (ordering) return;
         String label = "DERIV_VIP".equals(membershipType) ? "Deriv VIP" : "Weltrade VIP";
+        double price = pricingSettings == null ? 0
+                : ("DERIV_VIP".equals(membershipType)
+                        ? pricingSettings.derivVipPrice : pricingSettings.weltradeVipPrice);
+        if (price <= 0) {
+            Ui.toast(this, "Membership pricing is unavailable");
+            return;
+        }
         new MaterialAlertDialogBuilder(this)
                 .setTitle("Join " + label)
-                .setMessage("Pay $30.00 to the ATG desk, then attach a screenshot of the payment. "
+                .setMessage("Pay " + Ui.money(price)
+                        + " to the ATG desk, then attach a screenshot of the payment. "
                         + "The administrator reviews proofs manually and unlocks the room once approved.")
                 .setNegativeButton("Cancel", null)
                 .setPositiveButton("Choose screenshot", (d, w) -> {

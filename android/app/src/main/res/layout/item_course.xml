@@ -75,7 +75,7 @@
             android:layout_height="wrap_content"
             android:layout_weight="1"
             android:gravity="end"
-            android:text="$20.00"
+            android:text="-"
             android:textSize="13sp"
             android:textStyle="bold"
             android:textColor="@color/ink" />

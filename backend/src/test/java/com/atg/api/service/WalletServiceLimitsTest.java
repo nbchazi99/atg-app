@@ -1,6 +1,7 @@
 package com.atg.api.service;
 
 import com.atg.api.model.AppSettings;
+import com.atg.api.model.PurchaseRequest;
 import com.atg.api.model.User;
 import com.atg.api.model.WithdrawalRequest;
 import com.atg.api.repo.AppSettingsRepository;
@@ -130,6 +131,42 @@ class WalletServiceLimitsTest {
     }
 
     @Test
+    void adminCanSetVIPPricesAndManualPurchaseUsesConfiguredPrice() {
+        when(purchases.save(any())).thenAnswer(invocation -> invocation.getArgument(0));
+
+        AppSettings updated = service.updateSettings(new Dtos.SettingsReq(
+                null, null, null, null, null, null, null, null, null,
+                null, null, new BigDecimal("24.50"), new BigDecimal("31.25")));
+        PurchaseRequest purchase = service.createPurchase(user,
+                new Dtos.PurchaseReq("VIP_DERIV", null, "https://example.com/proof.png"));
+
+        assertThat(updated.getDerivVipPrice()).isEqualByComparingTo("24.50");
+        assertThat(updated.getWeltradeVipPrice()).isEqualByComparingTo("31.25");
+        assertThat(purchase.getAmount()).isEqualByComparingTo("24.50");
+    }
+
+    @Test
+    void initializesMissingVIPPricesToTheLegacyDefault() {
+        current.setDerivVipPrice(null);
+        current.setWeltradeVipPrice(null);
+
+        AppSettings migrated = service.settings();
+
+        assertThat(migrated.getDerivVipPrice()).isEqualByComparingTo("30");
+        assertThat(migrated.getWeltradeVipPrice()).isEqualByComparingTo("30");
+        verify(settings).save(current);
+    }
+
+    @Test
+    void rejectsNonPositiveVIPPrices() {
+        assertThatThrownBy(() -> service.updateSettings(new Dtos.SettingsReq(
+                null, null, null, null, null, null, null, null, null,
+                null, null, BigDecimal.ZERO, null)))
+                .isInstanceOf(ResponseStatusException.class)
+                .hasMessageContaining("VIP membership prices must be greater than $0");
+    }
+
+    @Test
     void migratesExistingPaymentSettingsToEcoCashOnly() {
         current.setDepositMethods(List.of("Cash", "SmileCash"));
         current.setWithdrawalMethods(List.of("SmileCash"));
@@ -155,7 +192,7 @@ class WalletServiceLimitsTest {
             List<String> depositMethods, List<String> withdrawalMethods) {
         return new Dtos.SettingsReq(
                 null, null, null, null, null, null, null, null, null,
-                depositMethods, withdrawalMethods);
+                depositMethods, withdrawalMethods, null, null);
     }
 
     private static Dtos.DepositReq deposit(String amount) {

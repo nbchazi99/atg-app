@@ -2,6 +2,7 @@ package com.atg.api.service;
 
 import com.atg.api.model.PaymentTransaction;
 import com.atg.api.model.PurchaseRequest;
+import com.atg.api.model.AppSettings;
 import com.atg.api.model.User;
 import com.atg.api.repo.CourseRepository;
 import com.atg.api.repo.EnrollmentRepository;
@@ -28,6 +29,38 @@ import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 class PaymentServiceTest {
+
+    @Test
+    void createsVipCheckoutAtTheAdminConfiguredPrice() {
+        PaymentTransactionRepository payments = mock(PaymentTransactionRepository.class);
+        UserRepository users = mock(UserRepository.class);
+        PushTokenRepository pushTokens = mock(PushTokenRepository.class);
+        WalletService wallet = mock(WalletService.class);
+        DischubClient gateway = mock(DischubClient.class);
+        User user = new User();
+        user.setId(7L);
+        AppSettings settings = new AppSettings();
+        settings.setDerivVipPrice(new BigDecimal("24.50"));
+
+        when(wallet.settings()).thenReturn(settings);
+        when(payments.findByUserId(7L)).thenReturn(List.of());
+        when(payments.save(any(PaymentTransaction.class))).thenAnswer(invocation -> {
+            PaymentTransaction saved = invocation.getArgument(0);
+            saved.setId(7L);
+            return saved;
+        });
+        when(gateway.createOrder(eq("PMT7"), eq("+263771234567"),
+                eq(new BigDecimal("24.50")), eq("+263771234567")))
+                .thenReturn(new DischubClient.OrderCreated(true, "ok", "pending"));
+
+        PaymentService.Checkout checkout = service(payments, users, pushTokens, wallet, gateway)
+                .createIntent(user, new Dtos.PaymentIntentReq(
+                        "VIP_DERIV", null, "+263771234567"));
+
+        assertEquals(new BigDecimal("24.50"), checkout.order().getAmount());
+        verify(gateway).createOrder("PMT7", "+263771234567",
+                new BigDecimal("24.50"), "+263771234567");
+    }
 
     @Test
     void settlesOnlyAfterProviderConfirmsAndOnlyOnce() {

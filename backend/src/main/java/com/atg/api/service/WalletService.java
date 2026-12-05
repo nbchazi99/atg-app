@@ -19,6 +19,7 @@ import java.util.Locale;
 public class WalletService {
 
     private static final List<String> SUPPORTED_PAYMENT_METHODS = List.of("EcoCash");
+    private static final BigDecimal MAX_VIP_PRICE = BigDecimal.valueOf(100000);
 
     private final AppSettingsRepository settingsRepo;
     private final DepositRequestRepository deposits;
@@ -54,6 +55,14 @@ public class WalletService {
             settings.setWithdrawalMethods(List.of("EcoCash"));
             changed = true;
         }
+        if (settings.getDerivVipPrice() == null) {
+            settings.setDerivVipPrice(AppSettings.DEFAULT_VIP_PRICE);
+            changed = true;
+        }
+        if (settings.getWeltradeVipPrice() == null) {
+            settings.setWeltradeVipPrice(AppSettings.DEFAULT_VIP_PRICE);
+            changed = true;
+        }
         return changed ? settingsRepo.save(settings) : settings;
     }
 
@@ -81,6 +90,8 @@ public class WalletService {
         if (s.getMaxWithdraw().compareTo(s.getMinWithdraw()) < 0) {
             throw bad("Maximum withdrawal cannot be lower than minimum withdrawal");
         }
+        if (req.derivVipPrice() != null) s.setDerivVipPrice(validateVipPrice(req.derivVipPrice()));
+        if (req.weltradeVipPrice() != null) s.setWeltradeVipPrice(validateVipPrice(req.weltradeVipPrice()));
         if (req.fact() != null) s.setFact(req.fact());
         if (req.promotionTitle() != null) s.setPromotionTitle(req.promotionTitle());
         if (req.promotionBody() != null) s.setPromotionBody(req.promotionBody());
@@ -190,8 +201,14 @@ public class WalletService {
             courseId = course.getId();
             description = "Course: " + course.getTitle();
         } else {
-            amount = BigDecimal.valueOf(30.00);
+            AppSettings s = settings();
+            amount = type == PurchaseRequest.Type.VIP_DERIV
+                    ? s.getDerivVipPrice()
+                    : s.getWeltradeVipPrice();
             description = type == PurchaseRequest.Type.VIP_DERIV ? "Deriv VIP membership" : "Weltrade VIP membership";
+        }
+        if (amount == null || amount.signum() <= 0) {
+            throw bad("This item has no price configured");
         }
         if (req.proofUrl() == null || req.proofUrl().isBlank()) {
             throw bad("A proof of payment screenshot is required");
@@ -324,6 +341,14 @@ public class WalletService {
 
     private static BigDecimal scale(BigDecimal value) {
         return value.setScale(2, RoundingMode.HALF_UP);
+    }
+
+    private static BigDecimal validateVipPrice(BigDecimal price) {
+        BigDecimal normalized = scale(price);
+        if (normalized.signum() <= 0 || normalized.compareTo(MAX_VIP_PRICE) >= 0) {
+            throw bad("VIP membership prices must be greater than $0 and less than $100,000");
+        }
+        return normalized;
     }
 
     private List<String> normalizePaymentMethods(List<String> methods, String operation) {

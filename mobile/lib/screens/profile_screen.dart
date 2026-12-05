@@ -25,6 +25,7 @@ class ProfileScreen extends StatefulWidget {
 class _ProfileScreenState extends State<ProfileScreen> {
   List<Purchase> _purchases = const [];
   List<WalletTx> _transactions = const [];
+  Settings? _settings;
   bool _loading = true;
   bool _ordering = false;
   String? _pendingType;
@@ -39,6 +40,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
       AtgScope.wallet(session.id),
       AtgScope.rooms,
       AtgScope.courses,
+      AtgScope.settings,
     }, _load);
   }
 
@@ -54,6 +56,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
         api.me(),
         api.purchases(),
         api.wallet(),
+        api.settings(),
       ]);
       if (!mounted) return;
       await session.saveUser(results[0] as AppUser);
@@ -61,6 +64,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
       setState(() {
         _purchases = results[1] as List<Purchase>;
         _transactions = (results[2] as WalletData).transactions;
+        _settings = results[3] as Settings;
         _loading = false;
       });
     } on ApiException catch (e) {
@@ -106,6 +110,18 @@ class _ProfileScreenState extends State<ProfileScreen> {
 
   Future<void> _join(String type) async {
     if (_ordering) return;
+    final settings = _settings;
+    if (settings == null) {
+      showToast(context, 'Membership prices are still loading');
+      return;
+    }
+    final amount = type == 'VIP_DERIV'
+        ? settings.derivVipPrice
+        : settings.weltradeVipPrice;
+    if (amount <= 0) {
+      showToast(context, 'This membership is not currently for sale');
+      return;
+    }
     final label = type == 'VIP_DERIV' ? 'Deriv VIP' : 'Weltrade VIP';
     setState(() {
       _ordering = true;
@@ -117,7 +133,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
           builder: (_) => PaymentCheckoutScreen(
             type: type,
             serviceName: '$label membership',
-            amount: 30,
+            amount: amount,
             prefillPhone: session.phone,
           ),
         ),
@@ -374,6 +390,9 @@ class _ProfileScreenState extends State<ProfileScreen> {
 
   Widget _membershipCard() {
     final membership = session.membership;
+    final settings = _settings;
+    final derivPrice = settings?.derivVipPrice ?? 0;
+    final weltradePrice = settings?.weltradeVipPrice ?? 0;
     return SurfaceCard(
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -394,7 +413,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
           ),
           const SizedBox(height: 8),
           const Text(
-            'VIP rooms are included with Deriv VIP or Weltrade VIP. Pay \$30.00 through EcoCash; the rooms unlock automatically after payment is confirmed.',
+            'VIP rooms unlock automatically after payment is confirmed. Prices are managed by the ATG administrator.',
             style: AtgText.bodySmall,
           ),
           const SizedBox(height: 14),
@@ -403,18 +422,30 @@ class _ProfileScreenState extends State<ProfileScreen> {
               Expanded(
                 child: _MembershipOption(
                   title: 'Deriv VIP',
+                  price: derivPrice > 0
+                      ? money(derivPrice)
+                      : 'Price unavailable',
                   active: membership == 'DERIV_VIP',
                   busy: _pendingType == 'VIP_DERIV',
-                  onTap: membership == 'DERIV_VIP' ? null : () => _join('VIP_DERIV'),
+                  onTap: membership == 'DERIV_VIP' ||
+                          settings == null ||
+                          derivPrice <= 0
+                      ? null
+                      : () => _join('VIP_DERIV'),
                 ),
               ),
               const SizedBox(width: 10),
               Expanded(
                 child: _MembershipOption(
                   title: 'Weltrade VIP',
+                  price: weltradePrice > 0
+                      ? money(weltradePrice)
+                      : 'Price unavailable',
                   active: membership == 'WELTRADE_VIP',
                   busy: _pendingType == 'VIP_WELTRADE',
-                  onTap: membership == 'WELTRADE_VIP'
+                  onTap: membership == 'WELTRADE_VIP' ||
+                          settings == null ||
+                          weltradePrice <= 0
                       ? null
                       : () => _join('VIP_WELTRADE'),
                 ),
@@ -480,12 +511,14 @@ class _NavigationRow extends StatelessWidget {
 class _MembershipOption extends StatelessWidget {
   const _MembershipOption({
     required this.title,
+    required this.price,
     required this.active,
     required this.busy,
     required this.onTap,
   });
 
   final String title;
+  final String price;
   final bool active;
   final bool busy;
   final VoidCallback? onTap;
@@ -508,6 +541,8 @@ class _MembershipOption extends StatelessWidget {
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             Text(title, style: AtgText.h3),
+            const SizedBox(height: 2),
+            Text(price, style: AtgText.small),
             const SizedBox(height: 8),
             Text(
               busy

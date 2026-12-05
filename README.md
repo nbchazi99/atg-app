@@ -32,3 +32,7 @@ credentials in the server's environment or secret manager, never in the app or r
 Dischub's non-redirect API does not support a test mode or `callback_url`; the app polls the
 provider from the backend, which verifies the amount and currency before settling the purchase.
 Production checkout tests send real payment prompts.
+
+Admins set Deriv VIP and Weltrade VIP prices in the admin Settings screen. Course prices are set
+when an admin creates a course. The API uses these server-stored prices for purchases; client
+screens only display them.

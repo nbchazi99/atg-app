@@ -52,6 +52,8 @@ public class HomeController extends BaseController {
         res.put("maxDeposit", s.getMaxDeposit());
         res.put("minWithdraw", s.getMinWithdraw());
         res.put("maxWithdraw", s.getMaxWithdraw());
+        res.put("derivVipPrice", s.getDerivVipPrice());
+        res.put("weltradeVipPrice", s.getWeltradeVipPrice());
         res.put("fact", s.getFact());
         res.put("promotionTitle", s.getPromotionTitle());
         res.put("promotionBody", s.getPromotionBody());

@@ -227,6 +227,45 @@
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
                     android:layout_marginTop="22dp"
+                    android:text="VIP MEMBERSHIP PRICES (USD)" />
+
+                <com.google.android.material.textfield.TextInputLayout
+                    android:id="@+id/tilDerivVipPrice"
+                    style="@style/Widget.ATG.Input"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="12dp"
+                    android:hint="Deriv VIP price">
+
+                    <com.google.android.material.textfield.TextInputEditText
+                        android:id="@+id/etDerivVipPrice"
+                        style="@style/Widget.ATG.InputEdit"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:inputType="numberDecimal" />
+                </com.google.android.material.textfield.TextInputLayout>
+
+                <com.google.android.material.textfield.TextInputLayout
+                    android:id="@+id/tilWeltradeVipPrice"
+                    style="@style/Widget.ATG.Input"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="10dp"
+                    android:hint="Weltrade VIP price">
+
+                    <com.google.android.material.textfield.TextInputEditText
+                        android:id="@+id/etWeltradeVipPrice"
+                        style="@style/Widget.ATG.InputEdit"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:inputType="numberDecimal" />
+                </com.google.android.material.textfield.TextInputLayout>
+
+                <TextView
+                    style="@style/TextAppearance.ATG.Section"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="22dp"
                     android:text="HOME CONTENT" />
 
                 <com.google.android.material.textfield.TextInputLayout

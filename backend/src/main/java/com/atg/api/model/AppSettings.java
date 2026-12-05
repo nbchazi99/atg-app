@@ -5,6 +5,8 @@ import java.util.List;
 
 public class AppSettings {
 
+    public static final BigDecimal DEFAULT_VIP_PRICE = BigDecimal.valueOf(30);
+
     private Long id = 1L;
 
     private BigDecimal adminFeePct = BigDecimal.valueOf(10);
@@ -13,6 +15,8 @@ public class AppSettings {
     private BigDecimal maxDeposit = BigDecimal.valueOf(454);
     private BigDecimal minWithdraw = BigDecimal.valueOf(5);
     private BigDecimal maxWithdraw = BigDecimal.valueOf(454);
+    private BigDecimal derivVipPrice = DEFAULT_VIP_PRICE;
+    private BigDecimal weltradeVipPrice = DEFAULT_VIP_PRICE;
     private boolean depositMinimumMigrated;
     private boolean financialLimitsMigrated;
     private boolean withdrawFeeMigrated;
@@ -37,6 +41,10 @@ public class AppSettings {
     public void setMinWithdraw(BigDecimal minWithdraw) { this.minWithdraw = minWithdraw; }
     public BigDecimal getMaxWithdraw() { return maxWithdraw; }
     public void setMaxWithdraw(BigDecimal maxWithdraw) { this.maxWithdraw = maxWithdraw; }
+    public BigDecimal getDerivVipPrice() { return derivVipPrice; }
+    public void setDerivVipPrice(BigDecimal derivVipPrice) { this.derivVipPrice = derivVipPrice; }
+    public BigDecimal getWeltradeVipPrice() { return weltradeVipPrice; }
+    public void setWeltradeVipPrice(BigDecimal weltradeVipPrice) { this.weltradeVipPrice = weltradeVipPrice; }
     public boolean isDepositMinimumMigrated() { return depositMinimumMigrated; }
     public void setDepositMinimumMigrated(boolean depositMinimumMigrated) {
         this.depositMinimumMigrated = depositMinimumMigrated;

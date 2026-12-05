@@ -581,6 +581,8 @@ public class AdminActivity extends AppCompatActivity {
                 set(R.id.etMaxDeposit, trim(s.maxDeposit));
                 set(R.id.etMinWithdraw, trim(s.minWithdraw));
                 set(R.id.etMaxWithdraw, trim(s.maxWithdraw));
+                set(R.id.etDerivVipPrice, trim(s.derivVipPrice));
+                set(R.id.etWeltradeVipPrice, trim(s.weltradeVipPrice));
                 set(R.id.etFact, s.fact);
                 set(R.id.etPromoTitle, s.promotionTitle);
                 set(R.id.etPromoBody, s.promotionBody);
@@ -601,6 +603,10 @@ public class AdminActivity extends AppCompatActivity {
         req.maxDeposit = Ui.parseAmount(text((EditText) findViewById(R.id.etMaxDeposit)), 454);
         req.minWithdraw = Ui.parseAmount(text((EditText) findViewById(R.id.etMinWithdraw)), 5);
         req.maxWithdraw = Ui.parseAmount(text((EditText) findViewById(R.id.etMaxWithdraw)), 454);
+        req.derivVipPrice = Ui.parseAmount(
+                text((EditText) findViewById(R.id.etDerivVipPrice)), 0);
+        req.weltradeVipPrice = Ui.parseAmount(
+                text((EditText) findViewById(R.id.etWeltradeVipPrice)), 0);
         req.fact = text((EditText) findViewById(R.id.etFact));
         req.promotionTitle = text((EditText) findViewById(R.id.etPromoTitle));
         req.promotionBody = text((EditText) findViewById(R.id.etPromoBody));
