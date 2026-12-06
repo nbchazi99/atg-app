@@ -488,7 +488,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
             style: AtgText.bodySmall,
           ),
           const SizedBox(height: 12),
-          const AtgPill(
+          AtgPill(
             text: 'ALL VIP FLOORS · ALL COURSES',
             background: AtgColors.greenBg,
             foreground: AtgColors.greenText,
