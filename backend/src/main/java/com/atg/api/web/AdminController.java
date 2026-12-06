@@ -243,6 +243,7 @@ public class AdminController extends BaseController {
         Signal s = new Signal();
         apply(s, req);
         s.setCreatedAt(LocalDateTime.now(ZoneOffset.UTC));
+        syncSignalRoom(s);
         Signal saved = signals.save(s);
         realtime.publish(RealtimeHub.SIGNALS, Map.of("signalId", saved.getId(), "kind", "created"));
         realtime.publish(RealtimeHub.HOME, Map.of("kind", "signals"));
@@ -255,10 +256,35 @@ public class AdminController extends BaseController {
         Signal s = signals.findById(id)
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Signal not found"));
         apply(s, req);
+        syncSignalRoom(s);
         Signal saved = signals.save(s);
         realtime.publish(RealtimeHub.SIGNALS, Map.of("signalId", saved.getId(), "kind", "updated"));
         realtime.publish(RealtimeHub.HOME, Map.of("kind", "signals"));
         return saved;
+    }
+
+    private void syncSignalRoom(Signal signal) {
+        Room room = signal.getRoomId() == null
+                ? null
+                : rooms.findById(signal.getRoomId()).orElse(null);
+        if (room == null && !"OPEN FLOOR".equals(signal.getRoomLabel())) return;
+        if (signal.getTitle() == null || signal.getTitle().isBlank()) {
+            throw bad("An Open Floor signal needs a title for its chat room");
+        }
+        boolean created = room == null;
+        if (room == null) {
+            room = new Room();
+            room.setPreview("");
+            room.setOpen(true);
+        }
+        room.setName(signal.getTitle().trim());
+        room.setAudience(signal.getRoomLabel());
+        Room savedRoom = rooms.save(room);
+        if (signal.getRoomId() == null) {
+            signal.setRoomId(savedRoom.getId());
+        }
+        realtime.publish(RealtimeHub.ROOMS,
+                Map.of("roomId", savedRoom.getId(), "kind", created ? "created" : "updated"));
     }
 
     @DeleteMapping("/signals/{id}")
@@ -270,7 +296,7 @@ public class AdminController extends BaseController {
     }
 
     private void apply(Signal s, Dtos.SignalReq req) {
-        if (req.title() != null) s.setTitle(req.title());
+        if (req.title() != null) s.setTitle(req.title().trim());
         if (req.subtitle() != null) s.setSubtitle(req.subtitle());
         if (req.symbol() != null) s.setSymbol(req.symbol().toUpperCase(Locale.ROOT));
         if (req.side() != null) s.setSide(Signal.Side.valueOf(req.side().toUpperCase(Locale.ROOT)));

@@ -52,6 +52,7 @@ public class Models {
         public String side;
         public String status;
         public String roomLabel;
+        public long roomId;
         public String entry;
         public String stopLoss;
         public String targets;

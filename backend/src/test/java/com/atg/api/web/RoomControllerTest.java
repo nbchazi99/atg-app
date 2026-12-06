@@ -118,6 +118,25 @@ class RoomControllerTest {
     }
 
     @Test
+    void openFloorSignalRoomRemainsPublicEvenWhenItsTitleContainsVip() {
+        Room signalRoom = new Room();
+        signalRoom.setId(4L);
+        signalRoom.setName("VIP setup discussion");
+        signalRoom.setAudience("OPEN FLOOR");
+        Room community = new Room();
+        community.setId(1L);
+        community.setName("Community");
+        when(rooms.findAll()).thenReturn(List.of(signalRoom, community));
+
+        Map<String, Object> listed = controller.list().stream()
+                .filter(room -> "VIP setup discussion".equals(room.get("name")))
+                .findFirst()
+                .orElseThrow();
+
+        assertThat(listed).containsEntry("locked", false);
+    }
+
+    @Test
     void hidesVipRoomActivityFromMembersWithoutTheMatchingMembership() {
         Room vip = new Room();
         vip.setId(2L);

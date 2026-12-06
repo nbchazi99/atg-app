@@ -9,6 +9,7 @@ public class Room {
 
     private String name;
     private String description;
+    private String audience;
     private String preview;
     private int unreadCount = 0;
     private LocalDateTime lastActivityAt = LocalDateTime.now(ZoneOffset.UTC);
@@ -21,6 +22,8 @@ public class Room {
     public void setName(String name) { this.name = name; }
     public String getDescription() { return description; }
     public void setDescription(String description) { this.description = description; }
+    public String getAudience() { return audience; }
+    public void setAudience(String audience) { this.audience = audience; }
     public String getPreview() { return preview; }
     public void setPreview(String preview) { this.preview = preview; }
     public int getUnreadCount() { return unreadCount; }

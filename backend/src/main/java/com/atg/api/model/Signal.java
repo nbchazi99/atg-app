@@ -13,6 +13,7 @@ public class Signal {
     private String title;
     private String subtitle;
     private String symbol;
+    private Long roomId;
 
     private Side side = Side.BUY;
 
@@ -34,6 +35,8 @@ public class Signal {
     public void setSubtitle(String subtitle) { this.subtitle = subtitle; }
     public String getSymbol() { return symbol; }
     public void setSymbol(String symbol) { this.symbol = symbol; }
+    public Long getRoomId() { return roomId; }
+    public void setRoomId(Long roomId) { this.roomId = roomId; }
     public Side getSide() { return side; }
     public void setSide(Side side) { this.side = side; }
     public Status getStatus() { return status; }

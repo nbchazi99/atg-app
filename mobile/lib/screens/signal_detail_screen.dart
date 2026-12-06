@@ -29,24 +29,45 @@ class _SignalDetailScreenState extends State<SignalDetailScreen> {
       final rooms = await api.rooms();
       if (!mounted) return;
       if (rooms.isEmpty) {
+        final hasLinkedRoom = widget.signal.roomId != null;
         showMessage(
           context,
-          'Community',
-          'The Community chat is not configured on the server yet. Try again shortly.',
+          hasLinkedRoom ? 'Signal chat unavailable' : 'Community',
+          hasLinkedRoom
+              ? 'This signal\'s chat room could not be found. Try again shortly.'
+              : 'The Community chat is not configured on the server yet. Try again shortly.',
         );
         return;
       }
       Room? target;
-      final label = widget.signal.roomLabel.trim().toLowerCase();
-      if (label.isNotEmpty && label != 'open floor') {
+      final linkedRoomId = widget.signal.roomId;
+      if (linkedRoomId != null) {
         for (final room in rooms) {
-          if (room.name.toLowerCase().contains(label)) {
+          if (room.id == linkedRoomId) {
             target = room;
             break;
           }
         }
+        if (target == null) {
+          showMessage(
+            context,
+            'Signal chat unavailable',
+            'This signal\'s chat room could not be found. Try again shortly.',
+          );
+          return;
+        }
+      } else {
+        final label = widget.signal.roomLabel.trim().toLowerCase();
+        if (label.isNotEmpty && label != 'open floor') {
+          for (final room in rooms) {
+            if (room.name.toLowerCase().contains(label)) {
+              target = room;
+              break;
+            }
+          }
+        }
       }
-      if (target == null) {
+      if (target == null && linkedRoomId == null) {
         for (final room in rooms) {
           if (room.name.toLowerCase() == 'community') {
             target = room;

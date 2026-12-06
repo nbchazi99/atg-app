@@ -70,6 +70,7 @@ class Signal {
     required this.side,
     required this.status,
     required this.roomLabel,
+    this.roomId,
     required this.entry,
     required this.stopLoss,
     required this.targets,
@@ -85,6 +86,7 @@ class Signal {
   final String side;
   final String status;
   final String roomLabel;
+  final int? roomId;
   final String entry;
   final String stopLoss;
   final String targets;
@@ -103,6 +105,7 @@ class Signal {
     side: _s(json['side']) ?? 'BUY',
     status: _s(json['status']) ?? 'LIVE',
     roomLabel: _s(json['roomLabel']) ?? 'OPEN FLOOR',
+    roomId: json['roomId'] == null ? null : _i(json['roomId']),
     entry: _s(json['entry']) ?? '',
     stopLoss: _s(json['stopLoss']) ?? '',
     targets: _s(json['targets']) ?? '',

@@ -13,7 +13,7 @@ public final class MembershipAccess {
     private MembershipAccess() {}
 
     public static String requiredForRoom(Room room) {
-        return requiredForLabel(room.getName());
+        return requiredForLabel(room.getAudience() == null ? room.getName() : room.getAudience());
     }
 
     public static String requiredForSignal(Signal signal) {

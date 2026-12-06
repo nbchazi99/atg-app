@@ -33,6 +33,7 @@ public class SignalDetailActivity extends AppCompatActivity {
         intent.putExtra("side", signal.side);
         intent.putExtra("status", signal.status);
         intent.putExtra("room", signal.roomLabel);
+        intent.putExtra("roomId", signal.roomId);
         intent.putExtra("entry", signal.entry);
         intent.putExtra("stop", signal.stopLoss);
         intent.putExtra("targets", signal.targets);
@@ -98,10 +99,11 @@ public class SignalDetailActivity extends AppCompatActivity {
         }
 
         View openChat = findViewById(R.id.btnOpenChat);
-        openChat.setOnClickListener(v -> openRoomChat(openChat, value(in, "room", "OPEN FLOOR")));
+        openChat.setOnClickListener(v -> openRoomChat(
+                openChat, in.getLongExtra("roomId", 0), value(in, "room", "OPEN FLOOR")));
     }
 
-    private void openRoomChat(View button, String roomLabel) {
+    private void openRoomChat(View button, long signalRoomId, String roomLabel) {
         if (openingChat) return;
         openingChat = true;
         button.setEnabled(false);
@@ -116,9 +118,11 @@ public class SignalDetailActivity extends AppCompatActivity {
                     Ui.toast(SignalDetailActivity.this, ApiClient.errorMessage(response));
                     return;
                 }
-                Models.Room room = findRoom(response.body(), roomLabel);
+                Models.Room room = findRoom(response.body(), signalRoomId, roomLabel);
                 if (room == null) {
-                    Ui.toast(SignalDetailActivity.this, "Community chat is not configured. Try again shortly.");
+                    Ui.toast(SignalDetailActivity.this, signalRoomId > 0
+                            ? "This signal's chat room is unavailable. Try again shortly."
+                            : "Community chat is not configured. Try again shortly.");
                     return;
                 }
                 if (room.locked) {
@@ -146,7 +150,13 @@ public class SignalDetailActivity extends AppCompatActivity {
         });
     }
 
-    private static Models.Room findRoom(List<Models.Room> rooms, String roomLabel) {
+    private static Models.Room findRoom(List<Models.Room> rooms, long signalRoomId, String roomLabel) {
+        if (signalRoomId > 0) {
+            for (Models.Room room : rooms) {
+                if (room.id == signalRoomId) return room;
+            }
+            return null;
+        }
         String label = roomLabel == null ? "" : roomLabel.trim();
         if (!label.isEmpty() && !label.equalsIgnoreCase("OPEN FLOOR")) {
             for (Models.Room room : rooms) {
