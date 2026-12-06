@@ -60,7 +60,7 @@ class _SignalsScreenState extends State<SignalsScreen> {
     });
     try {
       final audience = filter.audience;
-      if (audience != null && audience != 'OPEN FLOOR' && !session.isAdmin) {
+      if (audience != null && audience != 'OPEN FLOOR') {
         // Refresh the user's membership so approval granted by an admin is
         // reflected when they return from their profile.
         final user = await api.me();

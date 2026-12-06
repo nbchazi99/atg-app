@@ -25,6 +25,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
@@ -54,7 +55,7 @@ class CourseControllerTest {
     }
 
     @Test
-    void adminGetsFullLessonsAndEnrolledStateForPaidCourse() {
+    void adminNeedsEnrollmentToAccessPaidCourseLessons() {
         Course course = course();
         Lesson lesson = lesson();
         when(courses.findById(3L)).thenReturn(Optional.of(course));
@@ -63,35 +64,34 @@ class CourseControllerTest {
         when(lessons.findByCourseIdOrderByOrderIndexAsc(3L)).thenReturn(List.of(lesson));
 
         assertThat(controller.list()).singleElement()
-                .satisfies(row -> assertThat(row).containsEntry("enrolled", true));
+                .satisfies(row -> assertThat(row).containsEntry("enrolled", false));
         Map<String, Object> detail = controller.detail(3L);
+        Lesson preview = (Lesson) ((List<?>) detail.get("lessons")).get(0);
 
-        assertThat(detail).containsEntry("enrolled", true);
-        assertThat(detail.get("lessons")).isEqualTo(List.of(lesson));
+        assertThat(detail).containsEntry("enrolled", false);
+        assertThat(preview.getContent()).isNull();
     }
 
     @Test
-    void adminCanEnrollInPaidCourseWithoutPayment() {
+    void adminMustPurchasePaidCourseBeforeEnrollment() {
         Course course = course();
         when(courses.findById(3L)).thenReturn(Optional.of(course));
         when(enrollments.findByUserIdAndCourseId(7L, 3L)).thenReturn(Optional.empty());
-        when(enrollments.save(any(Enrollment.class))).thenAnswer(invocation -> invocation.getArgument(0));
 
-        assertThat(controller.enroll(3L)).containsEntry("enrolled", true);
-        verify(enrollments).save(any(Enrollment.class));
+        assertThatThrownBy(() -> controller.enroll(3L))
+                .isInstanceOf(ResponseStatusException.class)
+                .hasMessageContaining("Only free courses can be joined without payment");
+        verify(enrollments, never()).save(any(Enrollment.class));
     }
 
     @Test
-    void adminCanTrackLessonProgressWithoutPriorEnrollment() {
-        Lesson lesson = lesson();
+    void adminMustEnrollBeforeTrackingLessonProgress() {
         when(enrollments.findByUserIdAndCourseId(7L, 3L)).thenReturn(Optional.empty());
-        when(lessons.findById(5L)).thenReturn(Optional.of(lesson));
-        when(enrollments.save(any(Enrollment.class))).thenAnswer(invocation -> invocation.getArgument(0));
 
-        Map<String, Object> result = controller.complete(3L, new Dtos.CompleteReq(5L));
-
-        assertThat(result).containsEntry("completedLessonIds", List.of(5L));
-        verify(enrollments).save(any(Enrollment.class));
+        assertThatThrownBy(() -> controller.complete(3L, new Dtos.CompleteReq(5L)))
+                .isInstanceOf(ResponseStatusException.class)
+                .hasMessageContaining("Enroll in this course first");
+        verify(enrollments, never()).save(any(Enrollment.class));
     }
 
     @Test

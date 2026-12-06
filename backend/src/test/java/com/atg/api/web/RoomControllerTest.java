@@ -98,7 +98,7 @@ class RoomControllerTest {
     }
 
     @Test
-    void adminCanAccessAllVipRoomsWithoutMembership() {
+    void adminNeedsMembershipToAccessVipRooms() {
         Room deriv = new Room();
         deriv.setId(2L);
         deriv.setName("Deriv VIP");
@@ -111,6 +111,13 @@ class RoomControllerTest {
         member.setRole(User.Role.ADMIN);
         when(rooms.findAll()).thenReturn(List.of(deriv, weltrade, community));
 
+        List<Map<String, Object>> roomsWithoutMembership = controller.list();
+        assertThat(roomsWithoutMembership)
+                .filteredOn(room -> "Deriv VIP".equals(room.get("name"))
+                        || "Weltrade VIP".equals(room.get("name")))
+                .allSatisfy(room -> assertThat(room.get("locked")).isEqualTo(true));
+
+        member.setMembership(User.Membership.BOTH_VIP);
         assertThat(controller.list())
                 .filteredOn(room -> "Deriv VIP".equals(room.get("name"))
                         || "Weltrade VIP".equals(room.get("name")))

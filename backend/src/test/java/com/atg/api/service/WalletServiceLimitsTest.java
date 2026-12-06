@@ -1,6 +1,7 @@
 package com.atg.api.service;
 
 import com.atg.api.model.AppSettings;
+import com.atg.api.model.Course;
 import com.atg.api.model.DepositRequest;
 import com.atg.api.model.PaymentTransaction;
 import com.atg.api.model.PurchaseRequest;
@@ -30,6 +31,7 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
@@ -232,19 +234,25 @@ class WalletServiceLimitsTest {
     }
 
     @Test
-    void adminCannotFileAPaidCoursePurchase() {
+    void adminCanFilePaidCourseAndVipPurchaseRequests() {
         user.setRole(User.Role.ADMIN);
+        Course course = new Course();
+        course.setId(3L);
+        course.setTitle("Advanced Trading");
+        course.setPrice(new BigDecimal("25.00"));
+        current.setDerivVipPrice(new BigDecimal("24.50"));
+        when(courses.findById(3L)).thenReturn(Optional.of(course));
+        when(purchases.save(any())).thenAnswer(invocation -> invocation.getArgument(0));
 
-        assertThatThrownBy(() -> service.createPurchase(user,
-                new Dtos.PurchaseReq("COURSE", 3L, "https://example.com/proof.png")))
-                .isInstanceOf(ResponseStatusException.class)
-                .hasMessageContaining("Administrators have free access to all courses");
-        assertThatThrownBy(() -> service.createPurchase(user,
-                new Dtos.PurchaseReq("VIP_DERIV", null, "https://example.com/proof.png")))
-                .isInstanceOf(ResponseStatusException.class)
-                .hasMessageContaining("Administrators have free access to all VIP floors");
-        verify(transactions, never()).save(any());
-        verify(purchases, never()).save(any());
+        PurchaseRequest coursePurchase = service.createPurchase(user,
+                new Dtos.PurchaseReq("COURSE", 3L, "https://example.com/proof.png"));
+        PurchaseRequest vipPurchase = service.createPurchase(user,
+                new Dtos.PurchaseReq("VIP_DERIV", null, "https://example.com/proof.png"));
+
+        assertThat(coursePurchase.getAmount()).isEqualByComparingTo("25.00");
+        assertThat(vipPurchase.getAmount()).isEqualByComparingTo("24.50");
+        verify(transactions, times(2)).save(any());
+        verify(purchases, times(2)).save(any());
     }
 
     @Test

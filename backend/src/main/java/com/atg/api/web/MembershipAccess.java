@@ -21,7 +21,7 @@ public final class MembershipAccess {
     }
 
     public static boolean canAccess(User user, String requiredMembership) {
-        if (requiredMembership == null || user.getRole() == User.Role.ADMIN) return true;
+        if (requiredMembership == null) return true;
         return userHasMembership(user, requiredMembership);
     }
 

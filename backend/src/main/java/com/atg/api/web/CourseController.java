@@ -35,7 +35,6 @@ public class CourseController extends BaseController {
     public List<Map<String, Object>> list() {
         User user = me();
         Long userId = user.getId();
-        boolean admin = user.getRole() == User.Role.ADMIN;
         return courses.findAll().stream().map(c -> {
             var enrollment = enrollments.findByUserIdAndCourseId(userId, c.getId());
             List<Lesson> courseLessons = lessons.findByCourseIdOrderByOrderIndexAsc(c.getId());
@@ -43,7 +42,7 @@ public class CourseController extends BaseController {
                     .filter(id -> courseLessons.stream().anyMatch(l -> l.getId().equals(id))).count()).orElse(0L);
             Map<String, Object> m = new LinkedHashMap<>();
             m.put("course", c);
-            m.put("enrolled", enrollment.isPresent() || admin);
+            m.put("enrolled", enrollment.isPresent());
             m.put("completedLessons", completed);
             m.put("totalLessons", courseLessons.size());
             m.put("progressPct", courseLessons.isEmpty() ? 0 : (int) Math.round(completed * 100.0 / courseLessons.size()));
@@ -56,15 +55,14 @@ public class CourseController extends BaseController {
         Course course = courses.findById(id)
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Course not found"));
         User user = me();
-        boolean admin = user.getRole() == User.Role.ADMIN;
         var enrollment = enrollments.findByUserIdAndCourseId(user.getId(), id);
         Map<String, Object> res = new LinkedHashMap<>();
         res.put("course", course);
         List<Lesson> courseLessons = lessons.findByCourseIdOrderByOrderIndexAsc(id);
-        res.put("lessons", enrollment.isPresent() || admin
+        res.put("lessons", enrollment.isPresent()
                 ? courseLessons
                 : courseLessons.stream().map(CourseController::lessonPreview).toList());
-        res.put("enrolled", enrollment.isPresent() || admin);
+        res.put("enrolled", enrollment.isPresent());
         res.put("completedLessonIds", enrollment.map(e -> parseIds(e.getCompletedLessonIds())).orElse(List.of()));
         return res;
     }
@@ -74,7 +72,7 @@ public class CourseController extends BaseController {
         Course course = courses.findById(id)
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Course not found"));
         User user = me();
-        if (course.getPrice().signum() != 0 && user.getRole() != User.Role.ADMIN) {
+        if (course.getPrice().signum() != 0) {
             throw bad("Only free courses can be joined without payment");
         }
 
@@ -94,18 +92,11 @@ public class CourseController extends BaseController {
     public Map<String, Object> complete(@PathVariable Long id, @RequestBody Dtos.CompleteReq req) {
         User user = me();
         var existing = enrollments.findByUserIdAndCourseId(user.getId(), id);
-        if (existing.isEmpty() && user.getRole() != User.Role.ADMIN) {
-            throw new ResponseStatusException(HttpStatus.FORBIDDEN, "Enroll in this course first");
-        }
+        Enrollment e = existing.orElseThrow(() ->
+                new ResponseStatusException(HttpStatus.FORBIDDEN, "Enroll in this course first"));
         Lesson lesson = lessons.findById(req.lessonId())
                 .filter(row -> id.equals(row.getCourseId()))
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Lesson not found in this course"));
-        Enrollment e = existing.orElseGet(() -> {
-            Enrollment created = new Enrollment();
-            created.setUserId(user.getId());
-            created.setCourseId(id);
-            return created;
-        });
         List<Long> ids = new ArrayList<>(parseIds(e.getCompletedLessonIds()));
         if (!ids.contains(lesson.getId())) ids.add(lesson.getId());
         e.setCompletedLessonIds(serializeIds(ids));

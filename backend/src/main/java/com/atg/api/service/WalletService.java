@@ -226,11 +226,6 @@ public class WalletService {
         } catch (IllegalArgumentException e) {
             throw bad("Unknown purchase type");
         }
-        if (user.getRole() == User.Role.ADMIN) {
-            String access = type == PurchaseRequest.Type.COURSE
-                    ? "all courses" : "all VIP floors";
-            throw bad("Administrators have free access to " + access);
-        }
         BigDecimal amount;
         Long courseId = null;
         String description;

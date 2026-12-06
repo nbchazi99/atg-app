@@ -106,13 +106,6 @@ public class ProfileActivity extends AppCompatActivity {
     }
 
     private void applyMembershipButtons() {
-        if (session.isAdmin()) {
-            buyDeriv.setVisibility(View.GONE);
-            buyWeltrade.setVisibility(View.GONE);
-            derivVipPriceText.setVisibility(View.GONE);
-            weltradeVipPriceText.setVisibility(View.GONE);
-            return;
-        }
         buyDeriv.setVisibility(View.VISIBLE);
         buyWeltrade.setVisibility(View.VISIBLE);
         derivVipPriceText.setVisibility(View.VISIBLE);

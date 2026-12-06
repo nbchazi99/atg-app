@@ -107,12 +107,10 @@ public class PushService {
     private static boolean canReceiveSignal(User user, String audience) {
         if (OPEN_FLOOR.equalsIgnoreCase(audience)) return true;
         if (DERIV_VIP.equalsIgnoreCase(audience)) {
-            return user.getRole() == User.Role.ADMIN
-                    || user.hasMembership(User.Membership.DERIV_VIP);
+            return user.hasMembership(User.Membership.DERIV_VIP);
         }
         if (WELTRADE_VIP.equalsIgnoreCase(audience)) {
-            return user.getRole() == User.Role.ADMIN
-                    || user.hasMembership(User.Membership.WELTRADE_VIP);
+            return user.hasMembership(User.Membership.WELTRADE_VIP);
         }
         return false;
     }

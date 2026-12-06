@@ -254,13 +254,14 @@ class PaymentServiceTest {
     }
 
     @Test
-    void adminCannotStartPaidCourseCheckout() {
+    void adminCanStartPaidCourseCheckout() {
         PaymentTransactionRepository payments = mock(PaymentTransactionRepository.class);
         UserRepository users = mock(UserRepository.class);
         PushTokenRepository pushTokens = mock(PushTokenRepository.class);
         WalletService wallet = mock(WalletService.class);
         DischubClient gateway = mock(DischubClient.class);
         CourseRepository courses = mock(CourseRepository.class);
+        EnrollmentRepository enrollments = mock(EnrollmentRepository.class);
         User admin = new User();
         admin.setId(7L);
         admin.setRole(User.Role.ADMIN);
@@ -268,18 +269,30 @@ class PaymentServiceTest {
         course.setId(3L);
         course.setPrice(new BigDecimal("25.00"));
         when(courses.findById(3L)).thenReturn(Optional.of(course));
+        when(enrollments.findByUserIdAndCourseId(7L, 3L)).thenReturn(Optional.empty());
+        when(payments.findByUserId(7L)).thenReturn(List.of());
+        when(payments.save(any(PaymentTransaction.class))).thenAnswer(invocation -> {
+            PaymentTransaction saved = invocation.getArgument(0);
+            saved.setId(7L);
+            return saved;
+        });
+        when(gateway.createOrder(anyString(), eq("+263771234567"),
+                eq(new BigDecimal("25.00")), eq("+263771234567")))
+                .thenReturn(new DischubClient.OrderCreated(true, "ok", "pending"));
         PaymentService service = new PaymentService(
-                payments, users, courses, mock(EnrollmentRepository.class),
+                payments, users, courses, enrollments,
                 pushTokens, wallet, gateway, mock(RealtimeHub.class), mock(PushService.class),
                 new ObjectMapper());
 
-        assertThrows(ResponseStatusException.class,
-                () -> service.createIntent(admin,
-                        new Dtos.PaymentIntentReq("COURSE", 3L, "+263771234567")));
+        PaymentService.Checkout checkout = service.createIntent(admin,
+                new Dtos.PaymentIntentReq("COURSE", 3L, "+263771234567"));
+
+        assertEquals(new BigDecimal("25.00"), checkout.order().getAmount());
+        assertEquals(PaymentTransaction.Type.COURSE, checkout.order().getType());
     }
 
     @Test
-    void adminCannotStartVipCheckout() {
+    void adminCanStartVipCheckout() {
         PaymentTransactionRepository payments = mock(PaymentTransactionRepository.class);
         UserRepository users = mock(UserRepository.class);
         PushTokenRepository pushTokens = mock(PushTokenRepository.class);
@@ -288,13 +301,27 @@ class PaymentServiceTest {
         User admin = new User();
         admin.setId(7L);
         admin.setRole(User.Role.ADMIN);
+        AppSettings settings = new AppSettings();
+        settings.setDerivVipPrice(new BigDecimal("24.50"));
+        when(wallet.settings()).thenReturn(settings);
+        when(payments.findByUserId(7L)).thenReturn(List.of());
+        when(payments.save(any(PaymentTransaction.class))).thenAnswer(invocation -> {
+            PaymentTransaction saved = invocation.getArgument(0);
+            saved.setId(7L);
+            return saved;
+        });
+        when(gateway.createOrder(anyString(), eq("+263771234567"),
+                eq(new BigDecimal("24.50")), eq("+263771234567")))
+                .thenReturn(new DischubClient.OrderCreated(true, "ok", "pending"));
         PaymentService service = service(payments, users, pushTokens, wallet, gateway);
 
-        assertThrows(ResponseStatusException.class,
-                () -> service.createIntent(admin,
-                        new Dtos.PaymentIntentReq("VIP_DERIV", null, "+263771234567")));
-        verify(gateway, never()).createOrder(anyString(), anyString(),
-                any(BigDecimal.class), anyString());
+        PaymentService.Checkout checkout = service.createIntent(admin,
+                new Dtos.PaymentIntentReq("VIP_DERIV", null, "+263771234567"));
+
+        assertEquals(new BigDecimal("24.50"), checkout.order().getAmount());
+        assertEquals(PaymentTransaction.Type.VIP_DERIV, checkout.order().getType());
+        verify(gateway).createOrder(anyString(), eq("+263771234567"),
+                eq(new BigDecimal("24.50")), eq("+263771234567"));
     }
 
     @Test

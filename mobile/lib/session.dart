@@ -92,6 +92,5 @@ class Session extends ChangeNotifier {
 
   bool get isAdmin => role == 'ADMIN';
   String get initialsText => initials(name);
-  String get membershipText =>
-      isAdmin ? 'All VIP floors + courses' : membershipLabel(membership);
+  String get membershipText => membershipLabel(membership);
 }

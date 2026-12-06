@@ -232,7 +232,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
                         ),
                       ),
                       const SizedBox(height: 14),
-                      session.isAdmin ? _adminAccessCard() : _membershipCard(),
+                      _membershipCard(),
                       if (session.isAdmin) ...[
                         const SizedBox(height: 14),
                         SurfaceCard(
@@ -471,28 +471,6 @@ class _ProfileScreenState extends State<ProfileScreen> {
               ],
             ),
           ],
-        ],
-      ),
-    );
-  }
-
-  Widget _adminAccessCard() {
-    return SurfaceCard(
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          const SectionLabel('ADMIN ACCESS'),
-          const SizedBox(height: 8),
-          const Text(
-            'Administrators have free access to every VIP floor and course.',
-            style: AtgText.bodySmall,
-          ),
-          const SizedBox(height: 12),
-          AtgPill(
-            text: 'ALL VIP FLOORS · ALL COURSES',
-            background: AtgColors.greenBg,
-            foreground: AtgColors.greenText,
-          ),
         ],
       ),
     );
