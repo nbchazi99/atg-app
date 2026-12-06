@@ -385,7 +385,7 @@ class _DepositProofView extends StatelessWidget {
             children: [
               Row(
                 children: [
-                  const Icon(Icons.check_circle, color: AtgColors.greenText),
+                  Icon(Icons.check_circle, color: AtgColors.greenText),
                   const SizedBox(width: 10),
                   Expanded(
                     child: Text('EcoCash payment confirmed', style: AtgText.h3),
@@ -452,7 +452,7 @@ class _DepositSubmittedView extends StatelessWidget {
       child: ListView(
         shrinkWrap: true,
         children: [
-          const Icon(
+          Icon(
             Icons.hourglass_top_rounded,
             size: 64,
             color: AtgColors.gold,
