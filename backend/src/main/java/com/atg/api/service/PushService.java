@@ -101,19 +101,18 @@ public class PushService {
     }
 
     private static boolean canReceiveRoomMessage(User user, String requiredMembership) {
-        // Community rooms are open to every user. VIP notifications must go only
-        // to members of that exact floor, not admins or members of another VIP floor.
-        return requiredMembership == null
-                || MembershipAccess.userHasMembership(user, requiredMembership);
+        return MembershipAccess.canAccess(user, requiredMembership);
     }
 
     private static boolean canReceiveSignal(User user, String audience) {
         if (OPEN_FLOOR.equalsIgnoreCase(audience)) return true;
         if (DERIV_VIP.equalsIgnoreCase(audience)) {
-            return user.hasMembership(User.Membership.DERIV_VIP);
+            return user.getRole() == User.Role.ADMIN
+                    || user.hasMembership(User.Membership.DERIV_VIP);
         }
         if (WELTRADE_VIP.equalsIgnoreCase(audience)) {
-            return user.hasMembership(User.Membership.WELTRADE_VIP);
+            return user.getRole() == User.Role.ADMIN
+                    || user.hasMembership(User.Membership.WELTRADE_VIP);
         }
         return false;
     }

@@ -108,7 +108,8 @@ public class CourseDetailActivity extends AppCompatActivity {
                 subtitle.setText(course.subtitle);
                 level.setText(course.level);
                 lessons.setText(course.lessonsCount + " lessons");
-                price.setText(Ui.money(course.price));
+                price.setText(ApiClient.session().isAdmin()
+                        ? "Free admin access" : Ui.money(course.price));
                 desc.setText(course.description);
                 Ui.enableWebLinks(desc);
 

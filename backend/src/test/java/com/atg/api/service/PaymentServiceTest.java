@@ -3,6 +3,7 @@ package com.atg.api.service;
 import com.atg.api.model.PaymentTransaction;
 import com.atg.api.model.PurchaseRequest;
 import com.atg.api.model.AppSettings;
+import com.atg.api.model.Course;
 import com.atg.api.model.User;
 import com.atg.api.repo.CourseRepository;
 import com.atg.api.repo.EnrollmentRepository;
@@ -14,12 +15,14 @@ import com.atg.api.web.Dtos;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import org.junit.jupiter.api.Test;
 import org.mockito.ArgumentCaptor;
+import org.springframework.web.server.ResponseStatusException;
 
 import java.math.BigDecimal;
 import java.util.List;
 import java.util.Optional;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyString;
@@ -100,6 +103,50 @@ class PaymentServiceTest {
         assertEquals(User.Membership.DERIV_VIP, user.getMembership());
         verify(gateway).createOrder(anyString(), eq("+263771234567"),
                 eq(new BigDecimal("24.50")), eq("+263771234567"));
+    }
+
+    @Test
+    void adminCannotStartPaidCourseCheckout() {
+        PaymentTransactionRepository payments = mock(PaymentTransactionRepository.class);
+        UserRepository users = mock(UserRepository.class);
+        PushTokenRepository pushTokens = mock(PushTokenRepository.class);
+        WalletService wallet = mock(WalletService.class);
+        DischubClient gateway = mock(DischubClient.class);
+        CourseRepository courses = mock(CourseRepository.class);
+        User admin = new User();
+        admin.setId(7L);
+        admin.setRole(User.Role.ADMIN);
+        Course course = new Course();
+        course.setId(3L);
+        course.setPrice(new BigDecimal("25.00"));
+        when(courses.findById(3L)).thenReturn(Optional.of(course));
+        PaymentService service = new PaymentService(
+                payments, users, courses, mock(EnrollmentRepository.class),
+                pushTokens, wallet, gateway, mock(RealtimeHub.class), mock(PushService.class),
+                new ObjectMapper());
+
+        assertThrows(ResponseStatusException.class,
+                () -> service.createIntent(admin,
+                        new Dtos.PaymentIntentReq("COURSE", 3L, "+263771234567")));
+    }
+
+    @Test
+    void adminCannotStartVipCheckout() {
+        PaymentTransactionRepository payments = mock(PaymentTransactionRepository.class);
+        UserRepository users = mock(UserRepository.class);
+        PushTokenRepository pushTokens = mock(PushTokenRepository.class);
+        WalletService wallet = mock(WalletService.class);
+        DischubClient gateway = mock(DischubClient.class);
+        User admin = new User();
+        admin.setId(7L);
+        admin.setRole(User.Role.ADMIN);
+        PaymentService service = service(payments, users, pushTokens, wallet, gateway);
+
+        assertThrows(ResponseStatusException.class,
+                () -> service.createIntent(admin,
+                        new Dtos.PaymentIntentReq("VIP_DERIV", null, "+263771234567")));
+        verify(gateway, never()).createOrder(anyString(), anyString(),
+                any(BigDecimal.class), anyString());
     }
 
     @Test

@@ -25,6 +25,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
@@ -143,6 +144,22 @@ class WalletServiceLimitsTest {
         assertThat(updated.getDerivVipPrice()).isEqualByComparingTo("24.50");
         assertThat(updated.getWeltradeVipPrice()).isEqualByComparingTo("31.25");
         assertThat(purchase.getAmount()).isEqualByComparingTo("24.50");
+    }
+
+    @Test
+    void adminCannotFileAPaidCoursePurchase() {
+        user.setRole(User.Role.ADMIN);
+
+        assertThatThrownBy(() -> service.createPurchase(user,
+                new Dtos.PurchaseReq("COURSE", 3L, "https://example.com/proof.png")))
+                .isInstanceOf(ResponseStatusException.class)
+                .hasMessageContaining("Administrators have free access to all courses");
+        assertThatThrownBy(() -> service.createPurchase(user,
+                new Dtos.PurchaseReq("VIP_DERIV", null, "https://example.com/proof.png")))
+                .isInstanceOf(ResponseStatusException.class)
+                .hasMessageContaining("Administrators have free access to all VIP floors");
+        verify(transactions, never()).save(any());
+        verify(purchases, never()).save(any());
     }
 
     @Test

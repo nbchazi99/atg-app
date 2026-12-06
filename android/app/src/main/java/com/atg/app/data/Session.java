@@ -105,6 +105,7 @@ public class Session {
     }
 
     public String membershipLabel() {
+        if (isAdmin()) return "All VIP floors + courses";
         switch (membership()) {
             case "DERIV_VIP": return "Deriv VIP";
             case "WELTRADE_VIP": return "Weltrade VIP";

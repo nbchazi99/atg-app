@@ -61,6 +61,17 @@ class SignalControllerTest {
         assertThat(controller.list(null, null)).containsExactly(open, deriv, weltrade);
     }
 
+    @Test
+    void adminCanAccessAllVipSignalsWithoutMembership() {
+        member.setRole(User.Role.ADMIN);
+        Signal open = signal("Open floor");
+        Signal deriv = signal("Deriv VIP");
+        Signal weltrade = signal("Weltrade VIP");
+        when(signals.findAllByOrderByCreatedAtDesc()).thenReturn(List.of(open, deriv, weltrade));
+
+        assertThat(controller.list(null, null)).containsExactly(open, deriv, weltrade);
+    }
+
     private static Signal signal(String roomLabel) {
         Signal signal = new Signal();
         signal.setRoomLabel(roomLabel);

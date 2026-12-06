@@ -285,12 +285,18 @@ class _CourseDetailScreenState extends State<CourseDetailScreen> {
           Row(
             children: [
               Text(
-                course.price <= 0 ? 'Course access' : 'Course price',
+                session.isAdmin
+                    ? 'Administrator access'
+                    : course.price <= 0
+                    ? 'Course access'
+                    : 'Course price',
                 style: AtgText.small,
               ),
               const Spacer(),
               Text(
-                course.price <= 0 ? 'Free' : money(course.price),
+                session.isAdmin || course.price <= 0
+                    ? 'Free'
+                    : money(course.price),
                 style: TextStyle(
                   fontSize: 20,
                   fontWeight: FontWeight.w800,

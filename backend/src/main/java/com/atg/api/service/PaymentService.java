@@ -102,12 +102,18 @@ public class PaymentService {
             if (course.getPrice().signum() == 0) {
                 throw bad("This course is free. Enroll directly from its course page.");
             }
+            if (user.getRole() == User.Role.ADMIN) {
+                throw bad("Administrators have free access to all courses");
+            }
             boolean enrolled = enrollments.findByUserIdAndCourseId(user.getId(), course.getId()).isPresent();
             if (enrolled) throw bad("You are already enrolled in this course");
             amount = course.getPrice();
             courseId = course.getId();
             serviceName = "Course: " + course.getTitle();
         } else {
+            if (user.getRole() == User.Role.ADMIN) {
+                throw bad("Administrators have free access to all VIP floors");
+            }
             AppSettings settings = wallet.settings();
             amount = type == PaymentTransaction.Type.VIP_DERIV
                     ? settings.getDerivVipPrice()
