@@ -45,7 +45,11 @@ public class DischubClient {
                                  String message) {
         public boolean isSuccess() { return found && "success".equalsIgnoreCase(status); }
         public boolean isPending() { return found && "pending".equalsIgnoreCase(status); }
-        public boolean isFailed() { return found && "failed".equalsIgnoreCase(status); }
+        public boolean isFailed() {
+            return found && ("failed".equalsIgnoreCase(status)
+                    || "cancelled".equalsIgnoreCase(status)
+                    || "canceled".equalsIgnoreCase(status));
+        }
     }
 
     public DischubClient(

@@ -23,6 +23,7 @@ import java.util.List;
 import java.util.Optional;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertNotEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
@@ -175,6 +176,87 @@ class PaymentServiceTest {
         verify(gateway, never()).createOrder(anyString(), anyString(),
                 any(BigDecimal.class), anyString());
         verify(payments, never()).save(any(PaymentTransaction.class));
+    }
+
+    @Test
+    void startsNewDepositWhenAnUnmatchedPromptWasCancelledAtTheGateway() {
+        PaymentTransactionRepository payments = mock(PaymentTransactionRepository.class);
+        UserRepository users = mock(UserRepository.class);
+        PushTokenRepository pushTokens = mock(PushTokenRepository.class);
+        WalletService wallet = mock(WalletService.class);
+        DischubClient gateway = mock(DischubClient.class);
+        PaymentTransaction cancelledPrompt = openDepositOrder();
+        cancelledPrompt.setSender("+263771234567");
+        cancelledPrompt.setDepositClientId("old-client");
+        User user = new User();
+        user.setId(7L);
+        user.setEmail("trader@example.com");
+        Dtos.DepositIntentReq deposit = new Dtos.DepositIntentReq(
+                "Weltrade", "client-123", new BigDecimal("100.00"), "EcoCash");
+
+        when(wallet.quoteDeposit(deposit)).thenReturn(new WalletService.DepositQuote(
+                "Weltrade", "client-123", new BigDecimal("100.00"), "EcoCash",
+                new BigDecimal("10"), new BigDecimal("10.00"), new BigDecimal("110.00")));
+        when(payments.findByUserId(7L)).thenReturn(List.of(cancelledPrompt));
+        when(payments.findByOrderId("PMT7")).thenReturn(Optional.of(cancelledPrompt));
+        when(payments.save(any(PaymentTransaction.class))).thenAnswer(invocation -> {
+            PaymentTransaction saved = invocation.getArgument(0);
+            if (saved.getId() == null) saved.setId(8L);
+            return saved;
+        });
+        when(users.findById(7L)).thenReturn(Optional.of(user));
+        when(pushTokens.findByUserId(7L)).thenReturn(List.of());
+        when(gateway.fetchStatus("PMT7")).thenReturn(new DischubClient.ProviderStatus(
+                true, "cancelled", "Cancelled by subscriber", null, null,
+                null, null, null, "{}", null));
+        when(gateway.createOrder(anyString(), eq("+263771234567"),
+                eq(new BigDecimal("110.00")), eq("+263771234567")))
+                .thenReturn(new DischubClient.OrderCreated(true, "ok", "pending"));
+
+        PaymentService.Checkout checkout = service(payments, users, pushTokens, wallet, gateway)
+                .createIntent(user, new Dtos.PaymentIntentReq(
+                        "DEPOSIT", null, "+263771234567", deposit));
+
+        assertEquals(PaymentTransaction.Status.FAILED, cancelledPrompt.getStatus());
+        assertEquals(PaymentTransaction.Status.PROCESSING, checkout.order().getStatus());
+        assertNotEquals("PMT7", checkout.order().getOrderId());
+        verify(gateway).fetchStatus("PMT7");
+        verify(gateway).createOrder(anyString(), eq("+263771234567"),
+                eq(new BigDecimal("110.00")), eq("+263771234567"));
+    }
+
+    @Test
+    void keepsBlockingNewDepositWhileAnUnmatchedPromptIsStillPending() {
+        PaymentTransactionRepository payments = mock(PaymentTransactionRepository.class);
+        UserRepository users = mock(UserRepository.class);
+        PushTokenRepository pushTokens = mock(PushTokenRepository.class);
+        WalletService wallet = mock(WalletService.class);
+        DischubClient gateway = mock(DischubClient.class);
+        PaymentTransaction pendingPrompt = openDepositOrder();
+        pendingPrompt.setSender("+263771234567");
+        pendingPrompt.setDepositClientId("old-client");
+        User user = new User();
+        user.setId(7L);
+        Dtos.DepositIntentReq deposit = new Dtos.DepositIntentReq(
+                "Weltrade", "client-123", new BigDecimal("100.00"), "EcoCash");
+
+        when(wallet.quoteDeposit(deposit)).thenReturn(new WalletService.DepositQuote(
+                "Weltrade", "client-123", new BigDecimal("100.00"), "EcoCash",
+                new BigDecimal("10"), new BigDecimal("10.00"), new BigDecimal("110.00")));
+        when(payments.findByUserId(7L)).thenReturn(List.of(pendingPrompt));
+        when(payments.findByOrderId("PMT7")).thenReturn(Optional.of(pendingPrompt));
+        when(payments.save(any(PaymentTransaction.class)))
+                .thenAnswer(invocation -> invocation.getArgument(0));
+        when(gateway.fetchStatus("PMT7")).thenReturn(new DischubClient.ProviderStatus(
+                true, "pending", null, null, null, null, null, null, "{}", null));
+
+        ResponseStatusException error = assertThrows(ResponseStatusException.class,
+                () -> service(payments, users, pushTokens, wallet, gateway).createIntent(
+                        user, new Dtos.PaymentIntentReq(
+                                "DEPOSIT", null, "+263771234567", deposit)));
+        assertTrue(error.getReason().contains("prompt is already in progress"));
+        verify(gateway, never()).createOrder(anyString(), anyString(),
+                any(BigDecimal.class), anyString());
     }
 
     @Test

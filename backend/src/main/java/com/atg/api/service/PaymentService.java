@@ -165,11 +165,29 @@ public class PaymentService {
                 return new Checkout(resumableDeposit,
                         resumableDeposit.getEcocashStatus() == null ? "" : resumableDeposit.getEcocashStatus());
             }
-            if (userOrders.stream().anyMatch(order -> order.getType() == type
-                    && (order.getStatus() == PaymentTransaction.Status.CREATED
-                    || order.getStatus() == PaymentTransaction.Status.PROCESSING))) {
-                throw new ResponseStatusException(HttpStatus.CONFLICT,
-                        "An EcoCash deposit prompt is already in progress. Re-enter the same deposit details to resume it.");
+            List<PaymentTransaction> openDeposits = userOrders.stream()
+                    .filter(order -> order.getType() == type
+                            && (order.getStatus() == PaymentTransaction.Status.CREATED
+                            || order.getStatus() == PaymentTransaction.Status.PROCESSING))
+                    .toList();
+            if (!openDeposits.isEmpty()) {
+                // A user can cancel the EcoCash prompt on their phone. Recheck
+                // mismatched open orders before blocking a new deposit so a
+                // gateway cancellation does not leave a stale prompt locked.
+                for (PaymentTransaction open : openDeposits) verify(open);
+                userOrders = payments.findByUserId(user.getId());
+                if (userOrders.stream().anyMatch(order -> order.getType() == type
+                        && order.getStatus() == PaymentTransaction.Status.SUCCESS
+                        && order.getDepositRequestId() == null)) {
+                    throw new ResponseStatusException(HttpStatus.CONFLICT,
+                            "A confirmed deposit is awaiting its screenshot. Submit that receipt before starting another deposit.");
+                }
+                if (userOrders.stream().anyMatch(order -> order.getType() == type
+                        && (order.getStatus() == PaymentTransaction.Status.CREATED
+                        || order.getStatus() == PaymentTransaction.Status.PROCESSING))) {
+                    throw new ResponseStatusException(HttpStatus.CONFLICT,
+                            "An EcoCash deposit prompt is already in progress. Re-enter the same deposit details to resume it.");
+                }
             }
         }
 

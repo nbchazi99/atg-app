@@ -11,6 +11,7 @@ import java.nio.charset.StandardCharsets;
 import java.util.concurrent.atomic.AtomicReference;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 class DischubClientTest {
@@ -54,5 +55,19 @@ class DischubClientTest {
         } finally {
             server.stop(0);
         }
+    }
+
+    @Test
+    void recognizesBothCancelledStatusSpellingsAsFailed() {
+        DischubClient.ProviderStatus ukSpelling = new DischubClient.ProviderStatus(
+                true, "cancelled", null, null, null, null, null, null, null, null);
+        DischubClient.ProviderStatus usSpelling = new DischubClient.ProviderStatus(
+                true, "CANCELED", null, null, null, null, null, null, null, null);
+        DischubClient.ProviderStatus pending = new DischubClient.ProviderStatus(
+                true, "pending", null, null, null, null, null, null, null, null);
+
+        assertTrue(ukSpelling.isFailed());
+        assertTrue(usSpelling.isFailed());
+        assertFalse(pending.isFailed());
     }
 }
