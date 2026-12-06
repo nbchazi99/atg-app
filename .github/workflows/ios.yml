@@ -54,6 +54,21 @@ jobs:
             exit 1
           fi
 
+      - name: Install iOS platform
+        shell: bash
+        run: |
+          for attempt in 1 2 3; do
+            if xcodebuild -downloadPlatform iOS; then
+              exit 0
+            fi
+            if [[ "$attempt" -lt 3 ]]; then
+              echo "iOS platform download failed (attempt $attempt/3); retrying shortly."
+              sleep $((attempt * 20))
+            fi
+          done
+          echo "Unable to install the iOS platform after 3 attempts."
+          exit 1
+
       - name: Install packages
         working-directory: mobile
         run: |
