@@ -104,6 +104,7 @@ public class Models {
         public Long threadId;
         public Long authorId;
         public String author;
+        public boolean authorIsAdmin;
         public String text;
         public String attachmentUrl;
         public String attachmentType;

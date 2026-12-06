@@ -178,9 +178,38 @@ class RoomControllerTest {
         RoomMessage sent = controller.send(1L, null, new Dtos.MessageReq("  Hello traders  ", null));
 
         assertThat(sent.getAuthorId()).isEqualTo(member.getId());
+        assertThat(sent.getAuthorIsAdmin()).isFalse();
         assertThat(sent.getText()).isEqualTo("Hello traders");
         verify(messages).save(sent);
         verify(realtime).publish(RealtimeHub.ROOMS, Map.of("roomId", 1L, "kind", "message"));
+    }
+
+    @Test
+    void marksNewAdminMessagesAndHistoricalAdminMessagesForBadges() {
+        Room community = new Room();
+        community.setId(1L);
+        community.setName("Community");
+        community.setOpen(true);
+        when(rooms.findById(1L)).thenReturn(Optional.of(community));
+        when(messages.save(any(RoomMessage.class))).thenAnswer(invocation -> invocation.getArgument(0));
+        when(rooms.save(any(Room.class))).thenAnswer(invocation -> invocation.getArgument(0));
+        member.setRole(User.Role.ADMIN);
+
+        RoomMessage sent = controller.send(1L, null, new Dtos.MessageReq("Admin announcement", null));
+        assertThat(sent.getAuthorIsAdmin()).isTrue();
+
+        User previousAdmin = new User();
+        previousAdmin.setId(9L);
+        previousAdmin.setRole(User.Role.ADMIN);
+        RoomMessage historical = new RoomMessage();
+        historical.setId(10L);
+        historical.setRoomId(1L);
+        historical.setAuthorId(9L);
+        historical.setAuthor("Former admin");
+        when(users.findById(9L)).thenReturn(Optional.of(previousAdmin));
+        when(messages.findByRoomIdOrderByCreatedAtAsc(1L)).thenReturn(List.of(historical));
+
+        assertThat(controller.messages(1L, null).get(0).getAuthorIsAdmin()).isTrue();
     }
 
     @Test

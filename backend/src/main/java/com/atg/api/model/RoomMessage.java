@@ -11,6 +11,7 @@ public class RoomMessage {
     private Long threadId;
     private Long authorId;
     private String author;
+    private Boolean authorIsAdmin;
     private String authorAvatarUrl;
     private String text;
     private String attachmentUrl;
@@ -27,6 +28,8 @@ public class RoomMessage {
     public void setAuthorId(Long authorId) { this.authorId = authorId; }
     public String getAuthor() { return author; }
     public void setAuthor(String author) { this.author = author; }
+    public Boolean getAuthorIsAdmin() { return authorIsAdmin; }
+    public void setAuthorIsAdmin(Boolean authorIsAdmin) { this.authorIsAdmin = authorIsAdmin; }
     public String getAuthorAvatarUrl() { return authorAvatarUrl; }
     public void setAuthorAvatarUrl(String authorAvatarUrl) { this.authorAvatarUrl = authorAvatarUrl; }
     public String getText() { return text; }

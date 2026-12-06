@@ -351,7 +351,9 @@ public class Adapters {
         public void onBindViewHolder(@NonNull Holder h, int position) {
             Models.RoomMessage m = items.get(position);
             boolean own = m.author != null && m.author.equalsIgnoreCase(selfName);
-            h.author.setText(m.author);
+            h.author.setText(own ? "You" : m.author);
+            h.authorHeader.setVisibility(!own || m.authorIsAdmin ? View.VISIBLE : View.GONE);
+            h.adminBadge.setVisibility(m.authorIsAdmin ? View.VISIBLE : View.GONE);
             h.text.setText(m.text);
             Ui.enableWebLinks(h.text);
             boolean hasAttachment = m.attachmentUrl != null && !m.attachmentUrl.isBlank();
@@ -375,7 +377,6 @@ public class Adapters {
             LinearLayout.LayoutParams params = (LinearLayout.LayoutParams) h.bubble.getLayoutParams();
             params.gravity = own ? android.view.Gravity.END : android.view.Gravity.START;
             h.bubble.setLayoutParams(params);
-            h.author.setVisibility(own ? View.GONE : View.VISIBLE);
             h.author.setTextColor(ContextCompat.getColor(h.itemView.getContext(), R.color.gold));
             h.root.setGravity(own ? android.view.Gravity.END : android.view.Gravity.START);
         }
@@ -386,12 +387,15 @@ public class Adapters {
         }
 
         static class Holder extends RecyclerView.ViewHolder {
-            final TextView author, text, attachment, time;
+            final TextView author, adminBadge, text, attachment, time;
+            final LinearLayout authorHeader;
             final LinearLayout bubble, root;
 
             Holder(View v) {
                 super(v);
                 author = v.findViewById(R.id.tvMsgAuthor);
+                adminBadge = v.findViewById(R.id.tvMsgAdminBadge);
+                authorHeader = v.findViewById(R.id.msgHeader);
                 text = v.findViewById(R.id.tvMsgText);
                 attachment = v.findViewById(R.id.tvMsgAttachment);
                 time = v.findViewById(R.id.tvMsgTime);

@@ -521,6 +521,25 @@ class _Bubble extends StatelessWidget {
             const SizedBox(width: 7),
             Text(mine ? 'You' : message.author,
                 style: TextStyle(fontSize: 11, fontWeight: FontWeight.w800, color: AtgColors.gold)),
+            if (message.authorIsAdmin) ...[
+              const SizedBox(width: 6),
+              Container(
+                padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                decoration: BoxDecoration(
+                  color: AtgColors.primarySoft,
+                  borderRadius: BorderRadius.circular(6),
+                ),
+                child: Text(
+                  'ADMIN',
+                  style: TextStyle(
+                    color: AtgColors.gold,
+                    fontSize: 8,
+                    fontWeight: FontWeight.w800,
+                    letterSpacing: 0.4,
+                  ),
+                ),
+              ),
+            ],
             const SizedBox(width: 8),
             Text(timeAgo(message.createdAt), style: AtgText.tiny.copyWith(fontSize: 10)),
             if (mine) ...[

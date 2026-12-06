@@ -14,6 +14,7 @@ import java.time.LocalDateTime;
 import java.time.ZoneOffset;
 import java.util.ArrayList;
 import java.util.Comparator;
+import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
@@ -170,9 +171,11 @@ public class RoomController extends BaseController {
     public List<RoomMessage> messages(@PathVariable Long id, @RequestParam(required = false) Long threadId) {
         User user = me();
         requireAccessibleRoom(id, user);
-        if (threadId == null) return messages.findByRoomIdOrderByCreatedAtAsc(id);
+        if (threadId == null) {
+            return includeAuthorAdminFlags(messages.findByRoomIdOrderByCreatedAtAsc(id));
+        }
         requireThread(id, threadId);
-        return messages.findByRoomIdAndThreadIdOrderByCreatedAtAsc(id, threadId);
+        return includeAuthorAdminFlags(messages.findByRoomIdAndThreadIdOrderByCreatedAtAsc(id, threadId));
     }
 
     @PostMapping("/{id}/messages")
@@ -236,6 +239,7 @@ public class RoomController extends BaseController {
         m.setThreadId(threadId);
         m.setAuthorId(user.getId());
         m.setAuthor(user.getName());
+        m.setAuthorIsAdmin(user.getRole() == User.Role.ADMIN);
         m.setAuthorAvatarUrl(user.getAvatarUrl());
         m.setText(text);
         m.setAttachmentUrl(attachmentUrl);
@@ -257,6 +261,24 @@ public class RoomController extends BaseController {
         realtime.publish(RealtimeHub.roomScope(roomId), Map.of("roomId", roomId, "kind", "message"));
         if (push != null) push.notifyNewRoomMessage(room, user, m);
         return m;
+    }
+
+    private List<RoomMessage> includeAuthorAdminFlags(List<RoomMessage> rows) {
+        Map<Long, Boolean> authorAdminFlags = new HashMap<>();
+        for (RoomMessage message : rows) {
+            if (message.getAuthorIsAdmin() != null) continue;
+            Long authorId = message.getAuthorId();
+            if (authorId == null) {
+                message.setAuthorIsAdmin(false);
+                continue;
+            }
+            boolean isAdmin = authorAdminFlags.computeIfAbsent(authorId, id ->
+                    users.findById(id)
+                            .map(author -> author.getRole() == User.Role.ADMIN)
+                            .orElse(false));
+            message.setAuthorIsAdmin(isAdmin);
+        }
+        return rows;
     }
 
     private Map<String, Object> feedItem(RoomPost post) {
