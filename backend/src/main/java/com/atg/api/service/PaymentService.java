@@ -135,29 +135,55 @@ public class PaymentService {
         if (amount == null || amount.signum() <= 0) throw bad("This item has no price configured");
         if (amount.compareTo(MAX_AMOUNT) >= 0) throw bad("Amount must be less than $100,000");
 
-        // Duplicate-payment protection: only one live order per user and type.
-        for (PaymentTransaction open : payments.findByUserId(user.getId())) {
-            boolean openStatus = open.getStatus() == PaymentTransaction.Status.CREATED
-                    || open.getStatus() == PaymentTransaction.Status.PROCESSING;
-            boolean unfiledDeposit = type == PaymentTransaction.Type.DEPOSIT
-                    && open.getType() == type
-                    && open.getStatus() == PaymentTransaction.Status.SUCCESS
-                    && open.getDepositRequestId() == null;
-            if (unfiledDeposit) {
-                if (matchesDeposit(open, depositQuote, sender)) {
-                    return new Checkout(open, open.getEcocashStatus() == null ? "" : open.getEcocashStatus());
-                }
+        WalletService.DepositQuote requestedDeposit = depositQuote;
+        List<PaymentTransaction> userOrders = payments.findByUserId(user.getId());
+        if (type == PaymentTransaction.Type.DEPOSIT) {
+            PaymentTransaction unfiledDeposit = userOrders.stream()
+                    .filter(order -> order.getType() == type
+                            && order.getStatus() == PaymentTransaction.Status.SUCCESS
+                            && order.getDepositRequestId() == null
+                            && matchesDeposit(order, requestedDeposit, sender))
+                    .max(Comparator.comparing(
+                            PaymentTransaction::getCreatedAt,
+                            Comparator.nullsFirst(Comparator.naturalOrder())))
+                    .orElse(null);
+            if (unfiledDeposit != null) {
+                return new Checkout(unfiledDeposit,
+                        unfiledDeposit.getEcocashStatus() == null ? "" : unfiledDeposit.getEcocashStatus());
+            }
+            if (userOrders.stream().anyMatch(order -> order.getType() == type
+                    && order.getStatus() == PaymentTransaction.Status.SUCCESS
+                    && order.getDepositRequestId() == null)) {
                 throw new ResponseStatusException(HttpStatus.CONFLICT,
                         "A confirmed deposit is awaiting its screenshot. Submit that receipt before starting another deposit.");
             }
-            if (openStatus && open.getType() == type) {
-                if (type == PaymentTransaction.Type.DEPOSIT) {
-                    if (matchesDeposit(open, depositQuote, sender)) {
-                        return new Checkout(open, open.getEcocashStatus() == null ? "" : open.getEcocashStatus());
-                    }
-                    throw new ResponseStatusException(HttpStatus.CONFLICT,
-                            "An EcoCash deposit prompt is already in progress. Re-enter the same deposit details to resume it.");
-                }
+
+            PaymentTransaction resumableDeposit = userOrders.stream()
+                    .filter(order -> order.getType() == type
+                            && (order.getStatus() == PaymentTransaction.Status.CREATED
+                            || order.getStatus() == PaymentTransaction.Status.PROCESSING)
+                            && matchesDeposit(order, requestedDeposit, sender))
+                    .max(Comparator.comparing(
+                            PaymentTransaction::getCreatedAt,
+                            Comparator.nullsFirst(Comparator.naturalOrder())))
+                    .orElse(null);
+            if (resumableDeposit != null) {
+                return new Checkout(resumableDeposit,
+                        resumableDeposit.getEcocashStatus() == null ? "" : resumableDeposit.getEcocashStatus());
+            }
+            if (userOrders.stream().anyMatch(order -> order.getType() == type
+                    && (order.getStatus() == PaymentTransaction.Status.CREATED
+                    || order.getStatus() == PaymentTransaction.Status.PROCESSING))) {
+                throw new ResponseStatusException(HttpStatus.CONFLICT,
+                        "An EcoCash deposit prompt is already in progress. Re-enter the same deposit details to resume it.");
+            }
+        }
+
+        // Duplicate-payment protection: only one live order per user and type.
+        for (PaymentTransaction open : userOrders) {
+            boolean openStatus = open.getStatus() == PaymentTransaction.Status.CREATED
+                    || open.getStatus() == PaymentTransaction.Status.PROCESSING;
+            if (openStatus && open.getType() == type && type != PaymentTransaction.Type.DEPOSIT) {
                 open.setStatus(PaymentTransaction.Status.EXPIRED);
                 open.setStatusReason("Superseded by a newer checkout");
                 open.setUpdatedAt(now());

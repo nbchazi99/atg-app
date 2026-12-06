@@ -151,6 +151,8 @@ class PaymentServiceTest {
         PushTokenRepository pushTokens = mock(PushTokenRepository.class);
         WalletService wallet = mock(WalletService.class);
         DischubClient gateway = mock(DischubClient.class);
+        PaymentTransaction olderDifferentPrompt = openDepositOrder();
+        olderDifferentPrompt.setSender("+263700000000");
         PaymentTransaction order = openDepositOrder();
         order.setSender("+263771234567");
         order.setEcocashStatus("pending");
@@ -162,7 +164,7 @@ class PaymentServiceTest {
         when(wallet.quoteDeposit(deposit)).thenReturn(new WalletService.DepositQuote(
                 "Weltrade", "client-123", new BigDecimal("100.00"), "EcoCash",
                 new BigDecimal("10"), new BigDecimal("10.00"), new BigDecimal("110.00")));
-        when(payments.findByUserId(7L)).thenReturn(List.of(order));
+        when(payments.findByUserId(7L)).thenReturn(List.of(olderDifferentPrompt, order));
 
         PaymentService.Checkout checkout = service(payments, users, pushTokens, wallet, gateway)
                 .createIntent(user, new Dtos.PaymentIntentReq(
