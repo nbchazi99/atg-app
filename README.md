@@ -21,10 +21,12 @@ The API root (`GET /`) returns a minimal public health status; protected API rou
 
 ## In-app EcoCash checkout
 
-Paid courses and VIP memberships use Dischub's non-redirect EcoCash flow. The customer enters the
-number that should receive the EcoCash prompt, approves it on their phone, and stays in the app while
-checkout polls the API. The API verifies payment directly with Dischub before recording the purchase
-or unlocking the course or membership; browser responses and callbacks do not settle payments.
+Paid courses, VIP memberships, and Weltrade deposits use Dischub's non-redirect EcoCash flow. The
+customer enters the number that should receive the EcoCash prompt, approves it on their phone, and
+stays in the app while checkout polls the API. For deposits, the customer must then upload an
+EcoCash payment screenshot; only then is a pending deposit request created for administrator review.
+Gateway payment confirmation does not approve or credit a deposit. The API verifies payment directly
+with Dischub before recording purchases or deposits; browser responses and callbacks do not settle payments.
 
 Configure `DISCHUB_BASE_URL`, `DISCHUB_API_KEY`, `DISCHUB_RECIPIENT`, and
 `DISCHUB_RECIPIENT_NAME` as backend environment variables. Keep the API key and Firebase

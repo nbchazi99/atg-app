@@ -301,23 +301,14 @@ class Api {
     return WalletData.fromJson((data as Map).cast<String, dynamic>());
   }
 
-  Future<DepositResult> deposit({
-    required String broker,
-    required String clientId,
-    required double amount,
-    required String wallet,
-    required String mobile,
+  Future<DepositResult> submitDepositProof({
+    required String orderId,
+    required String proofUrl,
   }) async {
     final data = await _send(
       'POST',
       'api/deposits',
-      body: {
-        'broker': broker,
-        'clientId': clientId,
-        'amount': amount,
-        'wallet': wallet,
-        'mobile': mobile,
-      },
+      body: {'orderId': orderId, 'proofUrl': proofUrl},
     );
     return DepositResult.fromJson((data as Map).cast<String, dynamic>());
   }
@@ -783,11 +774,17 @@ class Api {
     required String type,
     int? courseId,
     required String senderPhone,
+    Map<String, Object?>? depositDetails,
   }) async {
     final data = await _send(
       'POST',
       'api/payments/intents',
-      body: {'type': type, 'courseId': ?courseId, 'senderPhone': senderPhone},
+      body: {
+        'type': type,
+        'courseId': ?courseId,
+        'senderPhone': senderPhone,
+        'deposit': ?depositDetails,
+      },
     );
     final map = (data as Map).cast<String, dynamic>();
     return (

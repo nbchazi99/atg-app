@@ -27,8 +27,10 @@ public class SupportKnowledgeSeeder implements CommandLineRunner {
                 "login, registration, password, profile, email, phone");
         seed("Deposits", "PAYMENTS",
                 "EcoCash is the supported deposit payment method. Deposits are for Weltrade accounts, and the "
-                        + "minimum deposit is USD 5. Payment requests are reviewed manually by an ATG administrator. "
-                        + "Never claim a deposit was received or approved unless the app shows that status.",
+                        + "minimum deposit is USD 5. The user pays through the EcoCash prompt, then uploads a "
+                        + "payment screenshot. A deposit remains pending until an ATG administrator reviews it; "
+                        + "gateway payment confirmation alone does not approve or credit the deposit. Never claim "
+                        + "a deposit was received or approved unless the app shows that status.",
                 "deposit, EcoCash, Weltrade, minimum, payment, pending");
         seed("Withdrawals", "PAYMENTS",
                 "EcoCash is the supported withdrawal method. The minimum withdrawal is USD 5 and the current "

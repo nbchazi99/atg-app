@@ -1,6 +1,8 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
+import 'package:image_picker/image_picker.dart';
 
 import '../api.dart';
 import '../app_state.dart';
@@ -25,6 +27,8 @@ class PaymentCheckoutScreen extends StatefulWidget {
     required this.serviceName,
     required this.amount,
     this.prefillPhone,
+    this.depositAmount,
+    this.depositDetails,
   });
 
   final String type;
@@ -32,6 +36,8 @@ class PaymentCheckoutScreen extends StatefulWidget {
   final String serviceName;
   final double amount;
   final String? prefillPhone;
+  final double? depositAmount;
+  final Map<String, Object?>? depositDetails;
 
   @override
   State<PaymentCheckoutScreen> createState() => _PaymentCheckoutScreenState();
@@ -46,7 +52,13 @@ class _PaymentCheckoutScreenState extends State<PaymentCheckoutScreen> {
   String? _error;
   bool _creating = false;
   bool _checking = false;
+  bool _proofBusy = false;
+  String? _proofError;
+  XFile? _proofFile;
+  String? _proofUrl;
+  DepositResult? _depositRequest;
   Timer? _poll;
+  final ImagePicker _imagePicker = ImagePicker();
 
   @override
   void initState() {
@@ -82,6 +94,7 @@ class _PaymentCheckoutScreenState extends State<PaymentCheckoutScreen> {
         type: widget.type,
         courseId: widget.courseId,
         senderPhone: phone,
+        depositDetails: widget.depositDetails,
       );
       if (!mounted) return;
       setState(() {
@@ -126,6 +139,53 @@ class _PaymentCheckoutScreenState extends State<PaymentCheckoutScreen> {
     }
   }
 
+  Future<void> _chooseProof() async {
+    try {
+      final file = await _imagePicker.pickImage(source: ImageSource.gallery);
+      if (file == null || !mounted) return;
+      setState(() {
+        _proofFile = file;
+        _proofUrl = null;
+        _proofError = null;
+      });
+    } on PlatformException catch (error) {
+      if (!mounted) return;
+      setState(
+        () => _proofError =
+            error.message ?? 'Could not open the image gallery. Please try again.',
+      );
+    }
+  }
+
+  Future<void> _submitDepositProof() async {
+    final order = _order;
+    final file = _proofFile;
+    if (order == null || file == null || _proofBusy) return;
+    setState(() {
+      _proofBusy = true;
+      _proofError = null;
+    });
+    try {
+      final proofUrl = _proofUrl ?? await api.uploadImage(file);
+      final request = await api.submitDepositProof(
+        orderId: order.orderId,
+        proofUrl: proofUrl,
+      );
+      if (!mounted) return;
+      setState(() {
+        _proofUrl = proofUrl;
+        _depositRequest = request;
+        _proofBusy = false;
+      });
+    } on ApiException catch (error) {
+      if (!mounted) return;
+      setState(() {
+        _proofBusy = false;
+        _proofError = error.message;
+      });
+    }
+  }
+
   void _restart() {
     _poll?.cancel();
     setState(() {
@@ -161,7 +221,28 @@ class _PaymentCheckoutScreenState extends State<PaymentCheckoutScreen> {
   }
 
   Widget _buildBody() {
-    if (_order != null && _order!.isPaid) return _SuccessView(order: _order!);
+    if (_order != null && _order!.isPaid) {
+      if (widget.type == 'DEPOSIT') {
+        final request = _depositRequest;
+        if (request != null) {
+          return _DepositSubmittedView(
+            request: request,
+            onDone: () => Navigator.of(context).pop(true),
+          );
+        }
+        return _DepositProofView(
+          order: _order!,
+          depositAmount:
+              widget.depositAmount ?? _order!.depositAmount ?? _order!.amount,
+          fileName: _proofFile?.name,
+          busy: _proofBusy,
+          error: _proofError,
+          onChoose: _chooseProof,
+          onSubmit: _proofFile == null ? null : _submitDepositProof,
+        );
+      }
+      return _SuccessView(order: _order!);
+    }
     if (_order != null && (_order!.status == 'FAILED' || _order!.status == 'EXPIRED')) {
       return _FailedView(order: _order!, onRetry: _restart);
     }
@@ -178,6 +259,7 @@ class _PaymentCheckoutScreenState extends State<PaymentCheckoutScreen> {
       serviceName: widget.serviceName,
       amount: widget.amount,
       phone: _phone,
+      isDeposit: widget.type == 'DEPOSIT',
       creating: _creating,
       error: _error,
       onPay: _startPayment,
@@ -190,6 +272,7 @@ class _FormView extends StatelessWidget {
     required this.serviceName,
     required this.amount,
     required this.phone,
+    required this.isDeposit,
     required this.creating,
     required this.error,
     required this.onPay,
@@ -198,6 +281,7 @@ class _FormView extends StatelessWidget {
   final String serviceName;
   final double amount;
   final TextEditingController phone;
+  final bool isDeposit;
   final bool creating;
   final String? error;
   final VoidCallback onPay;
@@ -220,10 +304,15 @@ class _FormView extends StatelessWidget {
               const Divider(height: 1),
               const SizedBox(height: 16),
               Text(
-                'Press send and an EcoCash payment prompt will arrive on the '
-                'number below. Approve it on your phone — you stay in this app, '
-                'and the purchase unlocks automatically once the payment is '
-                'confirmed.',
+                isDeposit
+                    ? 'Press send and an EcoCash payment prompt will arrive on '
+                        'the number below. Enter your PIN on your phone. After '
+                        'payment is confirmed, upload a screenshot of the '
+                        'receipt; an administrator must approve the deposit.'
+                    : 'Press send and an EcoCash payment prompt will arrive on '
+                        'the number below. Approve it on your phone — you stay '
+                        'in this app, and the purchase unlocks automatically '
+                        'once the payment is confirmed.',
                 style: AtgText.bodySmall.copyWith(color: AtgColors.inkSoft),
               ),
             ],
@@ -264,6 +353,163 @@ class _FormView extends StatelessWidget {
       ],
     );
   }
+}
+
+class _DepositProofView extends StatelessWidget {
+  const _DepositProofView({
+    required this.order,
+    required this.depositAmount,
+    required this.fileName,
+    required this.busy,
+    required this.error,
+    required this.onChoose,
+    required this.onSubmit,
+  });
+
+  final PaymentTx order;
+  final double depositAmount;
+  final String? fileName;
+  final bool busy;
+  final String? error;
+  final VoidCallback onChoose;
+  final VoidCallback? onSubmit;
+
+  @override
+  Widget build(BuildContext context) {
+    return ListView(
+      shrinkWrap: true,
+      children: [
+        SurfaceCard(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Row(
+                children: [
+                  const Icon(Icons.check_circle, color: AtgColors.greenText),
+                  const SizedBox(width: 10),
+                  Expanded(
+                    child: Text('EcoCash payment confirmed', style: AtgText.h3),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 10),
+              Text(
+                'Upload a screenshot of the successful EcoCash receipt to submit your deposit for admin review. '
+                'Do not include or share your EcoCash PIN.',
+                style: AtgText.bodySmall.copyWith(color: AtgColors.inkSoft),
+              ),
+              const SizedBox(height: 16),
+              _proofRow('Weltrade deposit', money(depositAmount)),
+              _proofRow('Total paid', money(order.paidAmount ?? order.amount)),
+              _proofRow('EcoCash reference', order.orderId),
+            ],
+          ),
+        ),
+        const SizedBox(height: 18),
+        OutlinedButton.icon(
+          onPressed: busy ? null : onChoose,
+          icon: const Icon(Icons.image_outlined),
+          label: Text(fileName ?? 'Choose payment screenshot'),
+        ),
+        if (error != null) ...[
+          const SizedBox(height: 12),
+          Container(
+            padding: const EdgeInsets.all(12),
+            decoration: BoxDecoration(
+              color: AtgColors.redBg,
+              borderRadius: BorderRadius.circular(12),
+            ),
+            child: Text(
+              error!,
+              style: AtgText.small.copyWith(color: AtgColors.redText),
+            ),
+          ),
+        ],
+        const SizedBox(height: 18),
+        PrimaryButton(
+          label: busy ? 'Uploading and submitting…' : 'Upload screenshot & submit',
+          onPressed: onSubmit,
+          loading: busy,
+          icon: Icons.upload_rounded,
+        ),
+      ],
+    );
+  }
+}
+
+class _DepositSubmittedView extends StatelessWidget {
+  const _DepositSubmittedView({
+    required this.request,
+    required this.onDone,
+  });
+
+  final DepositResult request;
+  final VoidCallback onDone;
+
+  @override
+  Widget build(BuildContext context) {
+    return Center(
+      child: ListView(
+        shrinkWrap: true,
+        children: [
+          const Icon(
+            Icons.hourglass_top_rounded,
+            size: 64,
+            color: AtgColors.gold,
+          ),
+          const SizedBox(height: 18),
+          Text(
+            'Awaiting admin approval',
+            style: AtgText.h2,
+            textAlign: TextAlign.center,
+          ),
+          const SizedBox(height: 8),
+          Text(
+            'Your EcoCash payment is confirmed and the screenshot was submitted. '
+            'The deposit will remain pending until an administrator reviews it.',
+            textAlign: TextAlign.center,
+            style: AtgText.body.copyWith(color: AtgColors.inkSoft),
+          ),
+          const SizedBox(height: 18),
+          SurfaceCard(
+            child: Column(
+              children: [
+                _proofRow('Deposit', money(request.amount)),
+                _proofRow('Admin fee', money(request.fee)),
+                _proofRow('Total paid', money(request.totalPaid)),
+                _proofRow('Request', 'DEP-${request.id}'),
+                _proofRow('EcoCash reference', request.paymentOrderId ?? '—'),
+              ],
+            ),
+          ),
+          const SizedBox(height: 22),
+          SizedBox(
+            width: 260,
+            child: PrimaryButton(label: 'Done', onPressed: onDone),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+Widget _proofRow(String label, String value) {
+  return Padding(
+    padding: const EdgeInsets.symmetric(vertical: 6),
+    child: Row(
+      mainAxisAlignment: MainAxisAlignment.spaceBetween,
+      children: [
+        Text(label, style: AtgText.small.copyWith(color: AtgColors.muted)),
+        Flexible(
+          child: Text(
+            value,
+            textAlign: TextAlign.end,
+            style: AtgText.small.copyWith(fontWeight: FontWeight.w700),
+          ),
+        ),
+      ],
+    ),
+  );
 }
 
 class _WaitingView extends StatelessWidget {

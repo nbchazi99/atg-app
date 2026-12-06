@@ -1,8 +1,11 @@
 package com.atg.api.service;
 
 import com.atg.api.model.AppSettings;
+import com.atg.api.model.DepositRequest;
+import com.atg.api.model.PaymentTransaction;
 import com.atg.api.model.PurchaseRequest;
 import com.atg.api.model.User;
+import com.atg.api.model.WalletTransaction;
 import com.atg.api.model.WithdrawalRequest;
 import com.atg.api.repo.AppSettingsRepository;
 import com.atg.api.repo.CourseRepository;
@@ -15,6 +18,7 @@ import com.atg.api.repo.WithdrawalRequestRepository;
 import com.atg.api.web.Dtos;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.mockito.ArgumentCaptor;
 import org.springframework.web.server.ResponseStatusException;
 
 import java.math.BigDecimal;
@@ -57,11 +61,13 @@ class WalletServiceLimitsTest {
     }
 
     @Test
-    void acceptsDepositAndWithdrawalAtFiveAndFourHundredFiftyFourDollars() {
-        assertThat(service.createDeposit(user, deposit("5")).getAmount())
+    void quotesDepositAndWithdrawalAtFiveAndFourHundredFiftyFourDollars() {
+        assertThat(service.quoteDeposit(deposit("5")).amount())
                 .isEqualByComparingTo("5.00");
-        assertThat(service.createDeposit(user, deposit("454")).getAmount())
+        assertThat(service.quoteDeposit(deposit("454")).amount())
                 .isEqualByComparingTo("454.00");
+        assertThat(service.quoteDeposit(deposit("5")).totalPaid())
+                .isEqualByComparingTo("5.50");
         assertThat(service.createWithdrawal(user, withdrawal("5")).getAmount())
                 .isEqualByComparingTo("5.00");
         assertThat(service.createWithdrawal(user, withdrawal("454")).getAmount())
@@ -70,7 +76,7 @@ class WalletServiceLimitsTest {
 
     @Test
     void rejectsAmountsAboveTheMaximums() {
-        assertThatThrownBy(() -> service.createDeposit(user, deposit("454.01")))
+        assertThatThrownBy(() -> service.quoteDeposit(deposit("454.01")))
                 .isInstanceOf(ResponseStatusException.class)
                 .hasMessageContaining("Maximum deposit is $454");
         assertThatThrownBy(() -> service.createWithdrawal(user, withdrawal("454.01")))
@@ -79,11 +85,90 @@ class WalletServiceLimitsTest {
     }
 
     @Test
-    void acceptsDepositsOnlyForWeltrade() {
-        Dtos.DepositReq deriv = new Dtos.DepositReq(
-                "Deriv", "client-1", new BigDecimal("5"), "EcoCash", "0712345678");
+    void createsPendingDepositOnlyFromConfirmedGatewayOrderAndStoresProof() {
+        PaymentTransaction order = new PaymentTransaction();
+        order.setOrderId("PMT7");
+        order.setUserId(user.getId());
+        order.setType(PaymentTransaction.Type.DEPOSIT);
+        order.setStatus(PaymentTransaction.Status.SUCCESS);
+        order.setSender("0712345678");
+        order.setAmount(new BigDecimal("110.00"));
+        order.setDepositBroker("Weltrade");
+        order.setDepositClientId("client-1");
+        order.setDepositAmount(new BigDecimal("100.00"));
+        order.setDepositFeePct(new BigDecimal("10"));
+        order.setDepositFee(new BigDecimal("10.00"));
+        order.setDepositWallet("EcoCash");
+        when(deposits.findByPaymentOrderId("PMT7")).thenReturn(Optional.empty());
+        when(transactions.save(any())).thenAnswer(invocation -> {
+            WalletTransaction transaction = invocation.getArgument(0);
+            transaction.setId(88L);
+            return transaction;
+        });
+        when(deposits.save(any())).thenAnswer(invocation -> {
+            DepositRequest deposit = invocation.getArgument(0);
+            deposit.setId(99L);
+            return deposit;
+        });
 
-        assertThatThrownBy(() -> service.createDeposit(user, deriv))
+        DepositRequest request = service.recordGatewayDeposit(
+                user, order, "https://api.example/uploads/proof.png");
+
+        assertThat(request.getStatus()).isEqualTo(DepositRequest.Status.PENDING);
+        assertThat(request.getAmount()).isEqualByComparingTo("100.00");
+        assertThat(request.getTotalPaid()).isEqualByComparingTo("110.00");
+        assertThat(request.getPaymentOrderId()).isEqualTo("PMT7");
+        assertThat(request.getProofUrl()).isEqualTo("https://api.example/uploads/proof.png");
+        assertThat(request.getTransactionId()).isEqualTo(88L);
+        ArgumentCaptor<WalletTransaction> transaction = ArgumentCaptor.forClass(WalletTransaction.class);
+        verify(transactions).save(transaction.capture());
+        assertThat(transaction.getValue().getStatus()).isEqualTo(WalletTransaction.Status.PENDING);
+        assertThat(transaction.getValue().getAmount()).isEqualByComparingTo("110.00");
+    }
+
+    @Test
+    void rejectsDepositRecordingWithoutGatewayConfirmationOrProof() {
+        PaymentTransaction order = new PaymentTransaction();
+        order.setOrderId("PMT7");
+        order.setUserId(user.getId());
+        order.setType(PaymentTransaction.Type.DEPOSIT);
+        order.setStatus(PaymentTransaction.Status.PROCESSING);
+
+        assertThatThrownBy(() -> service.recordGatewayDeposit(user, order, "proof.png"))
+                .isInstanceOf(ResponseStatusException.class)
+                .hasMessageContaining("Confirmed deposit payment is required");
+
+        order.setStatus(PaymentTransaction.Status.SUCCESS);
+        assertThatThrownBy(() -> service.recordGatewayDeposit(user, order, " "))
+                .isInstanceOf(ResponseStatusException.class)
+                .hasMessageContaining("screenshot");
+        verify(transactions, never()).save(any());
+        verify(deposits, never()).save(any());
+    }
+
+    @Test
+    void doesNotCreateDuplicateDepositForAlreadySubmittedGatewayOrder() {
+        PaymentTransaction order = new PaymentTransaction();
+        order.setOrderId("PMT7");
+        order.setUserId(user.getId());
+        order.setType(PaymentTransaction.Type.DEPOSIT);
+        order.setStatus(PaymentTransaction.Status.SUCCESS);
+        DepositRequest existing = new DepositRequest();
+        existing.setId(99L);
+        when(deposits.findByPaymentOrderId("PMT7")).thenReturn(Optional.of(existing));
+
+        assertThat(service.recordGatewayDeposit(user, order, "https://api.example/proof.png"))
+                .isSameAs(existing);
+        verify(transactions, never()).save(any());
+        verify(deposits, never()).save(any());
+    }
+
+    @Test
+    void acceptsDepositsOnlyForWeltrade() {
+        Dtos.DepositIntentReq deriv = new Dtos.DepositIntentReq(
+                "Deriv", "client-1", new BigDecimal("5"), "EcoCash");
+
+        assertThatThrownBy(() -> service.quoteDeposit(deriv))
                 .isInstanceOf(ResponseStatusException.class)
                 .hasMessageContaining("Only Weltrade deposits are supported");
     }
@@ -99,14 +184,14 @@ class WalletServiceLimitsTest {
 
     @Test
     void acceptsOnlyConfiguredDepositAndWithdrawalMethods() {
-        assertThat(service.createDeposit(user, deposit("5", "EcoCash"))).isNotNull();
+        assertThat(service.quoteDeposit(deposit("5", "EcoCash"))).isNotNull();
         assertThat(service.createWithdrawal(user, withdrawal("5", "EcoCash"))).isNotNull();
     }
 
     @Test
     void rejectsDisabledAndUnknownDepositAndWithdrawalMethods() {
         for (String method : List.of("Cash", "SmileCash", "InnBucks")) {
-            assertThatThrownBy(() -> service.createDeposit(user, deposit("5", method)))
+            assertThatThrownBy(() -> service.quoteDeposit(deposit("5", method)))
                     .isInstanceOf(ResponseStatusException.class)
                     .hasMessageContaining("Choose a supported payment method");
             assertThatThrownBy(() -> service.createWithdrawal(user, withdrawal("5", method)))
@@ -122,7 +207,7 @@ class WalletServiceLimitsTest {
 
         assertThat(updated.getDepositMethods()).containsExactly("EcoCash");
         assertThat(updated.getWithdrawalMethods()).containsExactly("EcoCash");
-        assertThat(service.createDeposit(user, deposit("5")).getWallet()).isEqualTo("EcoCash");
+        assertThat(service.quoteDeposit(deposit("5")).wallet()).isEqualTo("EcoCash");
         assertThat(service.createWithdrawal(user, withdrawal("5")).getPayout())
                 .isEqualTo("EcoCash");
         assertThatThrownBy(() -> service.updateSettings(
@@ -212,13 +297,13 @@ class WalletServiceLimitsTest {
                 depositMethods, withdrawalMethods, null, null);
     }
 
-    private static Dtos.DepositReq deposit(String amount) {
+    private static Dtos.DepositIntentReq deposit(String amount) {
         return deposit(amount, "EcoCash");
     }
 
-    private static Dtos.DepositReq deposit(String amount, String wallet) {
-        return new Dtos.DepositReq(
-                "Weltrade", "client-1", new BigDecimal(amount), wallet, "0712345678");
+    private static Dtos.DepositIntentReq deposit(String amount, String wallet) {
+        return new Dtos.DepositIntentReq(
+                "Weltrade", "client-1", new BigDecimal(amount), wallet);
     }
 
     private static Dtos.WithdrawReq withdrawal(String amount) {

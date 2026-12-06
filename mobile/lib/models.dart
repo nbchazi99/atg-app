@@ -327,6 +327,8 @@ class DepositResult {
     required this.totalPaid,
     this.adminNote,
     this.createdAt,
+    this.paymentOrderId,
+    this.proofUrl,
   });
 
   final int id;
@@ -341,6 +343,8 @@ class DepositResult {
   final double totalPaid;
   final String? adminNote;
   final String? createdAt;
+  final String? paymentOrderId;
+  final String? proofUrl;
 
   factory DepositResult.fromJson(Map<String, dynamic> json) => DepositResult(
     id: _i(json['id']),
@@ -355,6 +359,8 @@ class DepositResult {
     totalPaid: _d(json['totalPaid']),
     adminNote: _s(json['adminNote']),
     createdAt: _s(json['createdAt']),
+    paymentOrderId: _s(json['paymentOrderId']),
+    proofUrl: _s(json['proofUrl']),
   );
 }
 
@@ -931,6 +937,9 @@ class PaymentTx {
     this.statusReason,
     this.receiptNo,
     this.purchaseRequestId,
+    this.depositRequestId,
+    this.depositAmount,
+    this.depositFee,
     this.paidAmount,
     this.paymentMethod,
     this.gatewayTimestamp,
@@ -955,6 +964,9 @@ class PaymentTx {
   final String? statusReason;
   final String? receiptNo;
   final int? purchaseRequestId;
+  final int? depositRequestId;
+  final double? depositAmount;
+  final double? depositFee;
   final double? paidAmount;
   final String? paymentMethod;
   final String? gatewayTimestamp;
@@ -993,6 +1005,13 @@ class PaymentTx {
     purchaseRequestId: json['purchaseRequestId'] == null
         ? null
         : _i(json['purchaseRequestId']),
+    depositRequestId: json['depositRequestId'] == null
+        ? null
+        : _i(json['depositRequestId']),
+    depositAmount: json['depositAmount'] == null
+        ? null
+        : _d(json['depositAmount']),
+    depositFee: json['depositFee'] == null ? null : _d(json['depositFee']),
     paidAmount: json['paidAmount'] == null ? null : _d(json['paidAmount']),
     paymentMethod: _s(json['paymentMethod']),
     gatewayTimestamp: _s(json['gatewayTimestamp']),

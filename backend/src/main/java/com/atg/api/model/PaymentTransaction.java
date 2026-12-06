@@ -11,7 +11,7 @@ import java.time.ZoneOffset;
  */
 public class PaymentTransaction {
 
-    public enum Type { COURSE, VIP_DERIV, VIP_WELTRADE }
+    public enum Type { COURSE, VIP_DERIV, VIP_WELTRADE, DEPOSIT }
     public enum Status { CREATED, PROCESSING, SUCCESS, FAILED, EXPIRED, REFUNDED }
 
     private Long id;
@@ -31,7 +31,14 @@ public class PaymentTransaction {
     private String receiptNo;
 
     private Long purchaseRequestId;
+    private Long depositRequestId;
     private Long transactionId;
+    private String depositBroker;
+    private String depositClientId;
+    private BigDecimal depositAmount;
+    private BigDecimal depositFeePct;
+    private BigDecimal depositFee;
+    private String depositWallet;
 
     // Gateway-reported detail (from the Dischub status response)
     private BigDecimal paidAmount;
@@ -76,8 +83,22 @@ public class PaymentTransaction {
     public void setReceiptNo(String receiptNo) { this.receiptNo = receiptNo; }
     public Long getPurchaseRequestId() { return purchaseRequestId; }
     public void setPurchaseRequestId(Long purchaseRequestId) { this.purchaseRequestId = purchaseRequestId; }
+    public Long getDepositRequestId() { return depositRequestId; }
+    public void setDepositRequestId(Long depositRequestId) { this.depositRequestId = depositRequestId; }
     public Long getTransactionId() { return transactionId; }
     public void setTransactionId(Long transactionId) { this.transactionId = transactionId; }
+    public String getDepositBroker() { return depositBroker; }
+    public void setDepositBroker(String depositBroker) { this.depositBroker = depositBroker; }
+    public String getDepositClientId() { return depositClientId; }
+    public void setDepositClientId(String depositClientId) { this.depositClientId = depositClientId; }
+    public BigDecimal getDepositAmount() { return depositAmount; }
+    public void setDepositAmount(BigDecimal depositAmount) { this.depositAmount = depositAmount; }
+    public BigDecimal getDepositFeePct() { return depositFeePct; }
+    public void setDepositFeePct(BigDecimal depositFeePct) { this.depositFeePct = depositFeePct; }
+    public BigDecimal getDepositFee() { return depositFee; }
+    public void setDepositFee(BigDecimal depositFee) { this.depositFee = depositFee; }
+    public String getDepositWallet() { return depositWallet; }
+    public void setDepositWallet(String depositWallet) { this.depositWallet = depositWallet; }
     public BigDecimal getPaidAmount() { return paidAmount; }
     public void setPaidAmount(BigDecimal paidAmount) { this.paidAmount = paidAmount; }
     public String getPaymentMethod() { return paymentMethod; }

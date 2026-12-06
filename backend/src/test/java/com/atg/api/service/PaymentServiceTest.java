@@ -4,6 +4,7 @@ import com.atg.api.model.PaymentTransaction;
 import com.atg.api.model.PurchaseRequest;
 import com.atg.api.model.AppSettings;
 import com.atg.api.model.Course;
+import com.atg.api.model.DepositRequest;
 import com.atg.api.model.User;
 import com.atg.api.repo.CourseRepository;
 import com.atg.api.repo.EnrollmentRepository;
@@ -103,6 +104,151 @@ class PaymentServiceTest {
         assertEquals(User.Membership.DERIV_VIP, user.getMembership());
         verify(gateway).createOrder(anyString(), eq("+263771234567"),
                 eq(new BigDecimal("24.50")), eq("+263771234567"));
+    }
+
+    @Test
+    void createsDepositPromptForServerCalculatedDepositAndFee() {
+        PaymentTransactionRepository payments = mock(PaymentTransactionRepository.class);
+        UserRepository users = mock(UserRepository.class);
+        PushTokenRepository pushTokens = mock(PushTokenRepository.class);
+        WalletService wallet = mock(WalletService.class);
+        DischubClient gateway = mock(DischubClient.class);
+        User user = new User();
+        user.setId(7L);
+        Dtos.DepositIntentReq deposit = new Dtos.DepositIntentReq(
+                "Weltrade", "client-123", new BigDecimal("100.00"), "EcoCash");
+
+        when(wallet.quoteDeposit(deposit)).thenReturn(new WalletService.DepositQuote(
+                "Weltrade", "client-123", new BigDecimal("100.00"), "EcoCash",
+                new BigDecimal("10"), new BigDecimal("10.00"), new BigDecimal("110.00")));
+        when(payments.findByUserId(7L)).thenReturn(List.of());
+        when(payments.save(any(PaymentTransaction.class))).thenAnswer(invocation -> {
+            PaymentTransaction saved = invocation.getArgument(0);
+            saved.setId(7L);
+            return saved;
+        });
+        when(gateway.createOrder(anyString(), eq("+263771234567"),
+                eq(new BigDecimal("110.00")), eq("+263771234567")))
+                .thenReturn(new DischubClient.OrderCreated(true, "ok", "pending"));
+
+        PaymentTransaction order = service(payments, users, pushTokens, wallet, gateway)
+                .createIntent(user, new Dtos.PaymentIntentReq(
+                        "DEPOSIT", null, "+263771234567", deposit))
+                .order();
+
+        assertEquals(new BigDecimal("110.00"), order.getAmount());
+        assertEquals(new BigDecimal("100.00"), order.getDepositAmount());
+        assertEquals(new BigDecimal("10.00"), order.getDepositFee());
+        assertEquals("client-123", order.getDepositClientId());
+        verify(gateway).createOrder(anyString(), eq("+263771234567"),
+                eq(new BigDecimal("110.00")), eq("+263771234567"));
+    }
+
+    @Test
+    void resumesMatchingDepositPromptInsteadOfCreatingAnotherCharge() {
+        PaymentTransactionRepository payments = mock(PaymentTransactionRepository.class);
+        UserRepository users = mock(UserRepository.class);
+        PushTokenRepository pushTokens = mock(PushTokenRepository.class);
+        WalletService wallet = mock(WalletService.class);
+        DischubClient gateway = mock(DischubClient.class);
+        PaymentTransaction order = openDepositOrder();
+        order.setSender("+263771234567");
+        order.setEcocashStatus("pending");
+        User user = new User();
+        user.setId(7L);
+        Dtos.DepositIntentReq deposit = new Dtos.DepositIntentReq(
+                "Weltrade", "client-123", new BigDecimal("100.00"), "EcoCash");
+
+        when(wallet.quoteDeposit(deposit)).thenReturn(new WalletService.DepositQuote(
+                "Weltrade", "client-123", new BigDecimal("100.00"), "EcoCash",
+                new BigDecimal("10"), new BigDecimal("10.00"), new BigDecimal("110.00")));
+        when(payments.findByUserId(7L)).thenReturn(List.of(order));
+
+        PaymentService.Checkout checkout = service(payments, users, pushTokens, wallet, gateway)
+                .createIntent(user, new Dtos.PaymentIntentReq(
+                        "DEPOSIT", null, "+263771234567", deposit));
+
+        assertEquals("PMT7", checkout.order().getOrderId());
+        assertEquals("pending", checkout.ecocashStatus());
+        verify(gateway, never()).createOrder(anyString(), anyString(),
+                any(BigDecimal.class), anyString());
+        verify(payments, never()).save(any(PaymentTransaction.class));
+    }
+
+    @Test
+    void gatewayConfirmationDoesNotCreateOrApproveDeposit() {
+        PaymentTransactionRepository payments = mock(PaymentTransactionRepository.class);
+        UserRepository users = mock(UserRepository.class);
+        PushTokenRepository pushTokens = mock(PushTokenRepository.class);
+        WalletService wallet = mock(WalletService.class);
+        DischubClient gateway = mock(DischubClient.class);
+        PaymentTransaction order = openDepositOrder();
+        User user = new User();
+        user.setId(7L);
+        user.setEmail("trader@example.com");
+
+        when(payments.findByOrderId("PMT7")).thenReturn(Optional.of(order));
+        when(payments.save(any(PaymentTransaction.class)))
+                .thenAnswer(invocation -> invocation.getArgument(0));
+        when(users.findById(7L)).thenReturn(Optional.of(user));
+        when(pushTokens.findByUserId(7L)).thenReturn(List.of());
+        when(gateway.fetchStatus("PMT7")).thenReturn(new DischubClient.ProviderStatus(
+                true, "success", null, "USD", new BigDecimal("110.00"),
+                "+263771234567", "ecocash", "2026-12-05T12:00:00Z", "{}", null));
+
+        PaymentTransaction confirmed = service(payments, users, pushTokens, wallet, gateway).verify(order);
+
+        assertEquals(PaymentTransaction.Status.SUCCESS, confirmed.getStatus());
+        assertTrue(confirmed.getDepositRequestId() == null);
+        verify(wallet, never()).recordGatewayDeposit(
+                any(User.class), any(PaymentTransaction.class), anyString());
+        verify(wallet, never()).recordSettledGatewayPurchase(
+                any(User.class), any(PurchaseRequest.Type.class), any(), any(BigDecimal.class), any());
+    }
+
+    @Test
+    void submitsDepositProofOnlyForConfirmedPaymentAndLinksPendingRequest() {
+        PaymentTransactionRepository payments = mock(PaymentTransactionRepository.class);
+        UserRepository users = mock(UserRepository.class);
+        PushTokenRepository pushTokens = mock(PushTokenRepository.class);
+        WalletService wallet = mock(WalletService.class);
+        PaymentTransaction order = openDepositOrder();
+        order.setStatus(PaymentTransaction.Status.SUCCESS);
+        User user = new User();
+        user.setId(7L);
+        DepositRequest request = new DepositRequest();
+        request.setId(55L);
+        request.setStatus(DepositRequest.Status.PENDING);
+
+        when(payments.findByOrderId("PMT7")).thenReturn(Optional.of(order));
+        when(payments.save(any(PaymentTransaction.class)))
+                .thenAnswer(invocation -> invocation.getArgument(0));
+        when(pushTokens.findByUserId(7L)).thenReturn(List.of());
+        when(wallet.recordGatewayDeposit(eq(user), eq(order), eq("https://api.example/uploads/proof.png")))
+                .thenReturn(request);
+
+        DepositRequest submitted = service(payments, users, pushTokens, wallet, mock(DischubClient.class))
+                .submitDepositProof(user, "PMT7", "https://api.example/uploads/proof.png");
+
+        assertEquals(55L, submitted.getId());
+        assertEquals(DepositRequest.Status.PENDING, submitted.getStatus());
+        assertEquals(55L, order.getDepositRequestId());
+    }
+
+    @Test
+    void rejectsBlankProofBeforeSavingDeposit() {
+        PaymentTransactionRepository payments = mock(PaymentTransactionRepository.class);
+        User user = new User();
+        user.setId(7L);
+        when(payments.findByOrderId("PMT7")).thenReturn(Optional.of(openDepositOrder()));
+        WalletService wallet = mock(WalletService.class);
+
+        assertThrows(ResponseStatusException.class,
+                () -> service(payments, mock(UserRepository.class), mock(PushTokenRepository.class),
+                        wallet, mock(DischubClient.class))
+                        .submitDepositProof(user, "PMT7", " "));
+        verify(wallet, never()).recordGatewayDeposit(
+                any(User.class), any(PaymentTransaction.class), anyString());
     }
 
     @Test
@@ -272,6 +418,20 @@ class PaymentServiceTest {
         order.setAmount(new BigDecimal("30.00"));
         order.setCurrency("USD");
         order.setStatus(PaymentTransaction.Status.PROCESSING);
+        return order;
+    }
+
+    private static PaymentTransaction openDepositOrder() {
+        PaymentTransaction order = openVipOrder();
+        order.setType(PaymentTransaction.Type.DEPOSIT);
+        order.setServiceName("Weltrade deposit");
+        order.setAmount(new BigDecimal("110.00"));
+        order.setDepositBroker("Weltrade");
+        order.setDepositClientId("client-123");
+        order.setDepositAmount(new BigDecimal("100.00"));
+        order.setDepositFeePct(new BigDecimal("10"));
+        order.setDepositFee(new BigDecimal("10.00"));
+        order.setDepositWallet("EcoCash");
         return order;
     }
 }

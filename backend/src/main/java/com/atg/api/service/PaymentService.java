@@ -2,6 +2,7 @@ package com.atg.api.service;
 
 import com.atg.api.model.AppSettings;
 import com.atg.api.model.Course;
+import com.atg.api.model.DepositRequest;
 import com.atg.api.model.Enrollment;
 import com.atg.api.model.PaymentTransaction;
 import com.atg.api.model.PurchaseRequest;
@@ -35,7 +36,7 @@ import java.util.concurrent.ConcurrentHashMap;
 
 /**
  * Payment gateway orchestration: creates non-redirect Dischub orders, verifies
- * them server-to-server and settles purchases exactly once.
+ * them server-to-server, settles purchases, and routes deposits to admin review.
  *
  * <p>Trust rules: the Dischub callback is only a hint. Settlement happens only
  * after {@link DischubClient#fetchStatus} confirms success with our own API key
@@ -95,7 +96,12 @@ public class PaymentService {
         BigDecimal amount;
         Long courseId = null;
         String serviceName;
-        if (type == PaymentTransaction.Type.COURSE) {
+        WalletService.DepositQuote depositQuote = null;
+        if (type == PaymentTransaction.Type.DEPOSIT) {
+            depositQuote = wallet.quoteDeposit(req.deposit());
+            amount = depositQuote.totalPaid();
+            serviceName = "Weltrade deposit";
+        } else if (type == PaymentTransaction.Type.COURSE) {
             if (req.courseId() == null) throw bad("Course is required");
             Course course = courses.findById(req.courseId())
                     .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Course not found"));
@@ -133,7 +139,25 @@ public class PaymentService {
         for (PaymentTransaction open : payments.findByUserId(user.getId())) {
             boolean openStatus = open.getStatus() == PaymentTransaction.Status.CREATED
                     || open.getStatus() == PaymentTransaction.Status.PROCESSING;
+            boolean unfiledDeposit = type == PaymentTransaction.Type.DEPOSIT
+                    && open.getType() == type
+                    && open.getStatus() == PaymentTransaction.Status.SUCCESS
+                    && open.getDepositRequestId() == null;
+            if (unfiledDeposit) {
+                if (matchesDeposit(open, depositQuote, sender)) {
+                    return new Checkout(open, open.getEcocashStatus() == null ? "" : open.getEcocashStatus());
+                }
+                throw new ResponseStatusException(HttpStatus.CONFLICT,
+                        "A confirmed deposit is awaiting its screenshot. Submit that receipt before starting another deposit.");
+            }
             if (openStatus && open.getType() == type) {
+                if (type == PaymentTransaction.Type.DEPOSIT) {
+                    if (matchesDeposit(open, depositQuote, sender)) {
+                        return new Checkout(open, open.getEcocashStatus() == null ? "" : open.getEcocashStatus());
+                    }
+                    throw new ResponseStatusException(HttpStatus.CONFLICT,
+                            "An EcoCash deposit prompt is already in progress. Re-enter the same deposit details to resume it.");
+                }
                 open.setStatus(PaymentTransaction.Status.EXPIRED);
                 open.setStatusReason("Superseded by a newer checkout");
                 open.setUpdatedAt(now());
@@ -149,6 +173,14 @@ public class PaymentService {
         order.setAmount(amount.setScale(2, RoundingMode.HALF_UP));
         order.setCurrency("USD");
         order.setSender(sender);
+        if (depositQuote != null) {
+            order.setDepositBroker(depositQuote.broker());
+            order.setDepositClientId(depositQuote.clientId());
+            order.setDepositAmount(depositQuote.amount());
+            order.setDepositFeePct(depositQuote.feePct());
+            order.setDepositFee(depositQuote.fee());
+            order.setDepositWallet(depositQuote.wallet());
+        }
         order.setStatus(PaymentTransaction.Status.CREATED);
         order.setCreatedAt(now());
         order = payments.save(order);
@@ -176,6 +208,17 @@ public class PaymentService {
         order.setUpdatedAt(now());
         order = payments.save(order);
         return new Checkout(order, created.ecocashStatus());
+    }
+
+    private static boolean matchesDeposit(PaymentTransaction order, WalletService.DepositQuote quote,
+                                          String sender) {
+        return quote != null
+                && sender.equals(order.getSender())
+                && quote.broker().equals(order.getDepositBroker())
+                && quote.clientId().equals(order.getDepositClientId())
+                && order.getDepositAmount() != null
+                && quote.amount().compareTo(order.getDepositAmount()) == 0
+                && quote.wallet().equals(order.getDepositWallet());
     }
 
     private static String newProviderOrderId() {
@@ -207,6 +250,38 @@ public class PaymentService {
         List<PaymentTransaction> mine = payments.findByUserId(user.getId());
         mine.sort(Comparator.comparing(PaymentTransaction::getCreatedAt).reversed());
         return mine;
+    }
+
+    public DepositRequest submitDepositProof(User user, String orderId, String proofUrl) {
+        if (proofUrl == null || proofUrl.isBlank() || proofUrl.length() > 2048) {
+            throw bad("A valid screenshot URL is required");
+        }
+        PaymentTransaction order = require(orderId);
+        if (!order.getUserId().equals(user.getId())) {
+            throw new ResponseStatusException(HttpStatus.NOT_FOUND, "Payment not found");
+        }
+        if (order.getType() != PaymentTransaction.Type.DEPOSIT) {
+            throw bad("This payment is not a deposit");
+        }
+        synchronized (orderLocks.computeIfAbsent(orderId, k -> new Object())) {
+            PaymentTransaction current = require(orderId);
+            if (current.getStatus() != PaymentTransaction.Status.SUCCESS) {
+                current = verify(current);
+            }
+            if (current.getStatus() != PaymentTransaction.Status.SUCCESS) {
+                throw new ResponseStatusException(HttpStatus.CONFLICT,
+                        "EcoCash payment must be confirmed before submitting its screenshot");
+            }
+            DepositRequest deposit = wallet.recordGatewayDeposit(user, current, proofUrl);
+            if (current.getDepositRequestId() == null) {
+                current.setDepositRequestId(deposit.getId());
+                current = payments.save(current);
+                realtime.publishWalletChange(user.getId(), "deposit-created");
+                notifyUser(user, "Deposit submitted",
+                        "Your Weltrade deposit is awaiting admin review. Reference " + deposit.getId() + ".");
+            }
+            return deposit;
+        }
     }
 
     public List<PaymentTransaction> adminList(PaymentTransaction.Status status) {
@@ -288,14 +363,6 @@ public class PaymentService {
     private PaymentTransaction settle(PaymentTransaction order, DischubClient.ProviderStatus st) {
         User user = users.findById(order.getUserId())
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "User not found"));
-        PurchaseRequest.Type purchaseType = switch (order.getType()) {
-            case COURSE -> PurchaseRequest.Type.COURSE;
-            case VIP_DERIV -> PurchaseRequest.Type.VIP_DERIV;
-            case VIP_WELTRADE -> PurchaseRequest.Type.VIP_WELTRADE;
-        };
-        PurchaseRequest purchase = wallet.recordSettledGatewayPurchase(
-                user, purchaseType, order.getCourseId(), order.getAmount(), order.getOrderId());
-
         order.setStatus(PaymentTransaction.Status.SUCCESS);
         order.setStatusReason(null);
         order.setReceiptNo("RCPT-" + order.getOrderId());
@@ -304,10 +371,28 @@ public class PaymentService {
         order.setPaidAmount(st.amount());
         order.setPaymentMethod(st.paymentMethod());
         order.setGatewayTimestamp(st.timestamp());
-        order.setPurchaseRequestId(purchase.getId());
-        order.setTransactionId(purchase.getTransactionId());
         order.setPaidAt(now());
         order.setUpdatedAt(now());
+        if (order.getType() == PaymentTransaction.Type.DEPOSIT) {
+            order = payments.save(order);
+            realtime.publishWalletChange(user.getId(), "payment");
+            notifyUser(user, "EcoCash payment confirmed",
+                    "Upload your EcoCash confirmation screenshot to submit your Weltrade deposit for admin review.");
+            log.info("Confirmed deposit payment {} for user {} ({})",
+                    order.getOrderId(), user.getEmail(), order.getAmount());
+            return order;
+        }
+
+        PurchaseRequest.Type purchaseType = switch (order.getType()) {
+            case COURSE -> PurchaseRequest.Type.COURSE;
+            case VIP_DERIV -> PurchaseRequest.Type.VIP_DERIV;
+            case VIP_WELTRADE -> PurchaseRequest.Type.VIP_WELTRADE;
+            case DEPOSIT -> throw new IllegalStateException("Deposit payment reached purchase settlement");
+        };
+        PurchaseRequest purchase = wallet.recordSettledGatewayPurchase(
+                user, purchaseType, order.getCourseId(), order.getAmount(), order.getOrderId());
+        order.setPurchaseRequestId(purchase.getId());
+        order.setTransactionId(purchase.getTransactionId());
         order = payments.save(order);
 
         realtime.publishWalletChange(user.getId(), "payment");
@@ -388,6 +473,9 @@ public class PaymentService {
     /** Records a refund. The money itself moves outside the app (Dischub has no refund API). */
     public PaymentTransaction refund(String orderId, String note) {
         PaymentTransaction order = require(orderId);
+        if (order.getType() == PaymentTransaction.Type.DEPOSIT) {
+            throw bad("Deposit payments must be handled through the deposit review request");
+        }
         if (order.getStatus() == PaymentTransaction.Status.REFUNDED) {
             throw bad("This payment was already refunded");
         }
@@ -483,6 +571,7 @@ public class PaymentService {
             case COURSE -> "Course";
             case VIP_DERIV -> "Deriv VIP";
             case VIP_WELTRADE -> "Weltrade VIP";
+            case DEPOSIT -> "Weltrade deposit";
         };
     }
 

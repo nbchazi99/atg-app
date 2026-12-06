@@ -1,6 +1,7 @@
 package com.atg.api.web;
 
 import com.atg.api.model.User;
+import jakarta.validation.Valid;
 import jakarta.validation.constraints.Email;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
@@ -47,13 +48,6 @@ public final class Dtos {
     }
 
     public record AuthRes(String token, UserView user) {}
-
-    public record DepositReq(
-            @NotBlank String broker,
-            @NotBlank String clientId,
-            @NotNull BigDecimal amount,
-            @NotBlank String wallet,
-            @NotBlank String mobile) {}
 
     public record WithdrawReq(
             @NotBlank String payout,
@@ -106,7 +100,18 @@ public final class Dtos {
                               List<String> withdrawalMethods, BigDecimal derivVipPrice,
                               BigDecimal weltradeVipPrice) {}
 
-    public record PaymentIntentReq(@NotBlank String type, Long courseId, @NotBlank String senderPhone) {}
+    public record PaymentIntentReq(@NotBlank String type, Long courseId, @NotBlank String senderPhone,
+                                   @Valid DepositIntentReq deposit) {
+        public PaymentIntentReq(String type, Long courseId, String senderPhone) {
+            this(type, courseId, senderPhone, null);
+        }
+    }
+
+    public record DepositIntentReq(@NotBlank String broker, @NotBlank String clientId,
+                                   @NotNull BigDecimal amount, @NotBlank String wallet) {}
+
+    public record DepositProofReq(@NotBlank String orderId,
+                                  @NotBlank @Size(max = 2048) String proofUrl) {}
 
     public record RefundReq(String note) {}
 }

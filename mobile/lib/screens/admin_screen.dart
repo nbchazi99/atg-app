@@ -202,9 +202,11 @@ class _AdminScreenState extends State<AdminScreen> {
           id: d.id,
           title: 'Deposit · ${_safe(d.broker)}',
           meta:
-              'Client ${_safe(d.clientId)} · ${_safe(d.wallet)} · ${_safe(d.mobile)}',
+              'Client ${_safe(d.clientId)} · ${_safe(d.wallet)} · ${_safe(d.mobile)}'
+              '${d.paymentOrderId == null ? '' : ' · Gateway ${d.paymentOrderId}'}',
           amount: d.totalPaid,
           status: d.status,
+          proofUrl: d.proofUrl,
         ),
       );
     }

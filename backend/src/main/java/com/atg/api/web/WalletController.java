@@ -3,6 +3,7 @@ package com.atg.api.web;
 import com.atg.api.model.*;
 import com.atg.api.realtime.RealtimeHub;
 import com.atg.api.repo.*;
+import com.atg.api.service.PaymentService;
 import com.atg.api.service.WalletService;
 import jakarta.validation.Valid;
 import org.springframework.web.bind.annotation.*;
@@ -20,18 +21,20 @@ public class WalletController extends BaseController {
     private final WithdrawalRequestRepository withdrawals;
     private final PurchaseRequestRepository purchases;
     private final WalletService wallet;
+    private final PaymentService payments;
     private final RealtimeHub realtime;
 
     public WalletController(UserRepository users, WalletTransactionRepository transactions,
                             DepositRequestRepository deposits, WithdrawalRequestRepository withdrawals,
                             PurchaseRequestRepository purchases, WalletService wallet,
-                            RealtimeHub realtime) {
+                            PaymentService payments, RealtimeHub realtime) {
         super(users);
         this.transactions = transactions;
         this.deposits = deposits;
         this.withdrawals = withdrawals;
         this.purchases = purchases;
         this.wallet = wallet;
+        this.payments = payments;
         this.realtime = realtime;
     }
 
@@ -52,11 +55,8 @@ public class WalletController extends BaseController {
     }
 
     @PostMapping("/deposits")
-    public DepositRequest createDeposit(@Valid @RequestBody Dtos.DepositReq req) {
-        User user = me();
-        DepositRequest created = wallet.createDeposit(user, req);
-        realtime.publishWalletChange(user.getId(), "deposit-created");
-        return created;
+    public DepositRequest createDeposit(@Valid @RequestBody Dtos.DepositProofReq req) {
+        return payments.submitDepositProof(me(), req.orderId(), req.proofUrl());
     }
 
     @GetMapping("/withdrawals")

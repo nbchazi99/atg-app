@@ -8,6 +8,7 @@ import '../realtime.dart';
 import '../responsive.dart';
 import '../theme.dart';
 import '../widgets.dart';
+import 'payment_checkout_screen.dart';
 
 class DepositScreen extends StatefulWidget {
   const DepositScreen({super.key});
@@ -116,7 +117,7 @@ class _DepositScreenState extends State<DepositScreen> {
       invalid = true;
     }
     if (mobile.isEmpty) {
-      _mobileError = 'Enter the number ATG can reach you on';
+      _mobileError = 'Enter the EcoCash number that will receive the prompt';
       invalid = true;
     }
     if (invalid) {
@@ -125,30 +126,26 @@ class _DepositScreenState extends State<DepositScreen> {
     }
 
     setState(() => _submitting = true);
-    try {
-      final result = await api.deposit(
-        broker: _brokers[_broker].title,
-        clientId: client,
-        amount: amount,
-        wallet: _wallets[_wallet].title,
-        mobile: mobile,
-      );
-      if (!mounted) return;
-      setState(() => _submitting = false);
-      await showMessage(
-        context,
-        'Deposit request filed',
-        'Your ${result.wallet} deposit request for ${money(result.totalPaid)} has been filed. '
-            'ATG can reach you on ${result.mobile}. The administrator will review the request and your wallet history will update.\n\n'
-            'Reference: DEP-${result.id}',
-        action: 'Done',
-      );
-      if (mounted) Navigator.of(context).pop(true);
-    } on ApiException catch (e) {
-      if (!mounted) return;
-      setState(() => _submitting = false);
-      showMessage(context, 'Could not file the deposit', e.message);
-    }
+    final submitted = await Navigator.of(context).push<bool>(
+      MaterialPageRoute(
+        builder: (_) => PaymentCheckoutScreen(
+          type: 'DEPOSIT',
+          serviceName: 'Weltrade deposit',
+          amount: _total,
+          prefillPhone: mobile,
+          depositAmount: amount,
+          depositDetails: {
+            'broker': _brokers[_broker].title,
+            'clientId': client,
+            'amount': amount,
+            'wallet': _wallets[_wallet].title,
+          },
+        ),
+      ),
+    );
+    if (!mounted) return;
+    setState(() => _submitting = false);
+    if (submitted == true) Navigator.of(context).pop(true);
   }
 
   @override
@@ -184,8 +181,9 @@ class _DepositScreenState extends State<DepositScreen> {
                         const SizedBox(width: 12),
                         Expanded(
                           child: Text(
-                            'Fund your trading account through the ATG desk. A $_pctLabel% admin fee is added to '
-                            'what you pay.',
+                            'Pay through the EcoCash prompt, then upload your confirmation screenshot. '
+                            'An administrator reviews your deposit before funds are sent to Weltrade. '
+                            'A $_pctLabel% admin fee is added to the deposit amount.',
                             style: AtgText.small.copyWith(
                               color: AtgColors.inkSoft,
                             ),
@@ -242,11 +240,11 @@ class _DepositScreenState extends State<DepositScreen> {
                     onSelected: (index) => setState(() => _wallet = index),
                   ),
                   const SizedBox(height: 20),
-                  const SectionLabel('4. CONTACT DETAILS'),
+                  const SectionLabel('4. ECOCASH PAYMENT PROMPT'),
                   const SizedBox(height: 10),
                   AtgField(
                     controller: _mobile,
-                    label: 'Mobile number ATG can reach you on',
+                    label: 'EcoCash number for the payment prompt',
                     keyboardType: TextInputType.phone,
                     errorText: _mobileError,
                   ),
@@ -279,7 +277,7 @@ class _DepositScreenState extends State<DepositScreen> {
                           ),
                           const SizedBox(height: 8),
                           Text(
-                            '${money(_total)} leaves your wallet. ${money(_enteredAmount)} reaches your trading account.',
+                            'You pay ${money(_total)} through EcoCash. ${money(_enteredAmount)} is the requested Weltrade deposit amount.',
                             style: AtgText.small.copyWith(fontSize: 11.5),
                             textAlign: TextAlign.center,
                           ),
@@ -295,8 +293,8 @@ class _DepositScreenState extends State<DepositScreen> {
                   ),
                   const SizedBox(height: 10),
                   Text(
-                    'Requests are reviewed by the administrator before the funds move. You will see the decision in '
-                    'your wallet history.',
+                    'After the payment is confirmed, upload a screenshot of the EcoCash receipt. '
+                    'The deposit remains pending until an administrator reviews it.',
                     style: TextStyle(
                       fontSize: 11,
                       color: AtgColors.muted,

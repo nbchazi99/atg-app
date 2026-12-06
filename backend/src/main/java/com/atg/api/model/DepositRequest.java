@@ -19,6 +19,8 @@ public class DepositRequest {
     private BigDecimal totalPaid = BigDecimal.ZERO;
     private String wallet;
     private String mobile;
+    private String paymentOrderId;
+    private String proofUrl;
 
     private Status status = Status.PENDING;
 
@@ -48,6 +50,10 @@ public class DepositRequest {
     public void setWallet(String wallet) { this.wallet = wallet; }
     public String getMobile() { return mobile; }
     public void setMobile(String mobile) { this.mobile = mobile; }
+    public String getPaymentOrderId() { return paymentOrderId; }
+    public void setPaymentOrderId(String paymentOrderId) { this.paymentOrderId = paymentOrderId; }
+    public String getProofUrl() { return proofUrl; }
+    public void setProofUrl(String proofUrl) { this.proofUrl = proofUrl; }
     public Status getStatus() { return status; }
     public void setStatus(Status status) { this.status = status; }
     public Long getTransactionId() { return transactionId; }

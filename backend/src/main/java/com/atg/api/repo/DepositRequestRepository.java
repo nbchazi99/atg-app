@@ -8,6 +8,7 @@ import org.springframework.stereotype.Repository;
 
 import java.util.Comparator;
 import java.util.List;
+import java.util.Optional;
 
 @Repository
 public class DepositRequestRepository extends AbstractFirestoreStore<DepositRequest> {
@@ -26,5 +27,10 @@ public class DepositRequestRepository extends AbstractFirestoreStore<DepositRequ
         List<DepositRequest> requests = findAll();
         requests.sort(Comparator.comparing(DepositRequest::getCreatedAt).reversed());
         return requests;
+    }
+
+    public Optional<DepositRequest> findByPaymentOrderId(String orderId) {
+        if (orderId == null || orderId.isBlank()) return Optional.empty();
+        return queryWhere("paymentOrderId", orderId).stream().findFirst();
     }
 }

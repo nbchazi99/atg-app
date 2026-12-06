@@ -104,9 +104,19 @@ public class WalletService {
         return settingsRepo.save(s);
     }
 
-    public DepositRequest createDeposit(User user, Dtos.DepositReq req) {
-        if (!"Weltrade".equalsIgnoreCase(req.broker().trim())) {
+    public record DepositQuote(String broker, String clientId, BigDecimal amount, String wallet,
+                               BigDecimal feePct, BigDecimal fee, BigDecimal totalPaid) {}
+
+    public DepositQuote quoteDeposit(Dtos.DepositIntentReq req) {
+        if (req == null) throw bad("Deposit details are required");
+        if (req.broker() == null || !"Weltrade".equalsIgnoreCase(req.broker().trim())) {
             throw bad("Only Weltrade deposits are supported");
+        }
+        if (req.clientId() == null || req.clientId().isBlank()) {
+            throw bad("Weltrade account ID is required");
+        }
+        if (req.amount() == null || req.amount().signum() <= 0) {
+            throw bad("Deposit amount must be greater than $0");
         }
         AppSettings s = settings();
         String wallet = requireEnabledPaymentMethod(req.wallet(), s.getDepositMethods(), "deposit");
@@ -120,22 +130,51 @@ public class WalletService {
         if (amount.compareTo(s.getMaxDeposit()) > 0) {
             throw bad("Maximum deposit is $" + s.getMaxDeposit());
         }
+        BigDecimal fee = scale(amount.multiply(s.getAdminFeePct())
+                .divide(BigDecimal.valueOf(100), 6, RoundingMode.HALF_UP));
+        return new DepositQuote("Weltrade", req.clientId().trim(), amount, wallet,
+                s.getAdminFeePct(), fee, amount.add(fee));
+    }
+
+    public DepositRequest recordGatewayDeposit(User user, PaymentTransaction order, String proofUrl) {
+        if (proofUrl == null || proofUrl.isBlank() || proofUrl.length() > 2048) {
+            throw bad("A valid screenshot of the EcoCash payment confirmation is required");
+        }
+        if (order.getType() != PaymentTransaction.Type.DEPOSIT
+                || order.getStatus() != PaymentTransaction.Status.SUCCESS) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT, "Confirmed deposit payment is required");
+        }
+        if (!user.getId().equals(order.getUserId())) {
+            throw new ResponseStatusException(HttpStatus.NOT_FOUND, "Payment not found");
+        }
+        var existing = deposits.findByPaymentOrderId(order.getOrderId());
+        if (existing.isPresent()) return existing.get();
+        if (order.getDepositAmount() == null || order.getDepositFee() == null
+                || order.getDepositFeePct() == null || order.getDepositWallet() == null
+                || order.getDepositClientId() == null || order.getDepositBroker() == null
+                || order.getAmount() == null
+                || order.getAmount().compareTo(order.getDepositAmount().add(order.getDepositFee())) != 0) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT, "Deposit details are unavailable");
+        }
+
         DepositRequest d = new DepositRequest();
         d.setUserId(user.getId());
-        d.setBroker("Weltrade");
-        d.setClientId(req.clientId().trim());
-        d.setWallet(wallet);
-        d.setMobile(req.mobile().trim());
-        d.setAmount(amount);
-        d.setFeePct(s.getAdminFeePct());
-        d.setFee(scale(amount.multiply(s.getAdminFeePct()).divide(BigDecimal.valueOf(100), 6, RoundingMode.HALF_UP)));
-        d.setTotalPaid(amount.add(d.getFee()));
+        d.setBroker(order.getDepositBroker());
+        d.setClientId(order.getDepositClientId());
+        d.setWallet(order.getDepositWallet());
+        d.setMobile(order.getSender());
+        d.setAmount(order.getDepositAmount());
+        d.setFeePct(order.getDepositFeePct());
+        d.setFee(order.getDepositFee());
+        d.setTotalPaid(order.getAmount());
+        d.setPaymentOrderId(order.getOrderId());
+        d.setProofUrl(proofUrl.trim());
 
         WalletTransaction tx = new WalletTransaction();
         tx.setUserId(user.getId());
         tx.setType(WalletTransaction.Type.DEPOSIT);
         tx.setDescription("Deposit to Weltrade");
-        tx.setAmount(d.getTotalPaid());
+        tx.setAmount(order.getAmount());
         tx.setStatus(WalletTransaction.Status.PENDING);
         transactions.save(tx);
 
