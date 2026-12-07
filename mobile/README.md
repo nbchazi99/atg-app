@@ -84,7 +84,7 @@ platform-agnostic, so the same source compiles unchanged on a Mac.
 The repository ships `.github/workflows/ios.yml` and `codemagic.yaml`, which build the same app on a
 cloud macOS runner. In Codemagic, choose `ios-unsigned` for an unsigned IPA or `ios-testflight` for
 code signing and upload to TestFlight. The signed workflow requires a paid Apple Developer Program
-membership and a Codemagic Developer Portal integration named `ATG TestFlight`, plus an Apple
+membership and a Codemagic Developer Portal integration named `Codemagic`, plus an Apple
 Distribution certificate and App Store provisioning profile for `com.atg.atgmobile`. The GitHub
 workflow uploads `Runner-unsigned.ipa`; install it from Windows with Sideloadly (free Apple ID =
 7-day build, paid developer account = 1 year).
