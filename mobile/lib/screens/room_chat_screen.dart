@@ -48,6 +48,7 @@ class _RoomChatScreenState extends State<RoomChatScreen> {
   final _recorder = AudioRecorder();
   final _audioPlayer = AudioPlayer();
   List<RoomMessage> _messages = const [];
+  RoomMessage? _replyTo;
   bool _loading = true;
   bool _sending = false;
   bool _uploadingAttachment = false;
@@ -161,10 +162,14 @@ class _RoomChatScreenState extends State<RoomChatScreen> {
       final message = await api.sendMessage(widget.roomId, text,
           threadId: widget.threadId,
           attachmentUrl: attachmentUrl,
-          attachmentType: attachmentType);
+          attachmentType: attachmentType,
+          replyToMessageId: _replyTo?.id);
       if (!mounted) return;
       _input.clear();
-      setState(() => _messages = [..._messages, message]);
+      setState(() {
+        _messages = [..._messages, message];
+        _replyTo = null;
+      });
       _scrollToEnd();
       _focus.requestFocus();
     } on ApiException catch (e) {
@@ -381,14 +386,48 @@ class _RoomChatScreenState extends State<RoomChatScreen> {
                                   final message = _messages[index];
                                   final mine = (message.authorId != null && message.authorId == session.id) ||
                                       (message.authorId == null && message.author == session.name);
-                                  return _Bubble(
-                                    message: message,
-                                    mine: mine,
-                                    canDelete: session.isAdmin,
-                                    audioPlaying: _playingAudioUrl == message.attachmentUrl,
-                                    onPlayAudio: () => _toggleAudio(message.attachmentUrl!),
-                                    onOpenAttachment: () => _openAttachment(message.attachmentUrl!),
-                                    onDelete: () => _deleteMessage(message),
+                                  return Dismissible(
+                                    key: ValueKey(message.id),
+                                    direction: _threadOpen && !_sending &&
+                                            !_uploadingAttachment && !_recording
+                                        ? DismissDirection.startToEnd
+                                        : DismissDirection.none,
+                                    confirmDismiss: (_) async {
+                                      setState(() => _replyTo = message);
+                                      _focus.requestFocus();
+                                      return false;
+                                    },
+                                    background: Container(
+                                      alignment: Alignment.centerLeft,
+                                      padding: const EdgeInsets.only(left: 20),
+                                      decoration: BoxDecoration(
+                                        color: AtgColors.primarySoft,
+                                        borderRadius: BorderRadius.circular(14),
+                                      ),
+                                      child: const Row(
+                                        mainAxisSize: MainAxisSize.min,
+                                        children: [
+                                          Icon(Icons.reply_rounded,
+                                              color: AtgColors.gold),
+                                          SizedBox(width: 6),
+                                          Text('Reply'),
+                                        ],
+                                      ),
+                                    ),
+                                    child: _Bubble(
+                                      message: message,
+                                      quotedMessage:
+                                          _quotedMessage(message.replyToMessageId),
+                                      mine: mine,
+                                      canDelete: session.isAdmin,
+                                      audioPlaying:
+                                          _playingAudioUrl == message.attachmentUrl,
+                                      onPlayAudio: () =>
+                                          _toggleAudio(message.attachmentUrl!),
+                                      onOpenAttachment: () =>
+                                          _openAttachment(message.attachmentUrl!),
+                                      onDelete: () => _deleteMessage(message),
+                                    ),
                                   );
                                 },
                               ),
@@ -404,62 +443,119 @@ class _RoomChatScreenState extends State<RoomChatScreen> {
   Widget _buildComposer() {
     return Container(
       padding: const EdgeInsets.fromLTRB(12, 8, 12, 10),
-      decoration: BoxDecoration(color: AtgColors.surface, border: Border(top: BorderSide(color: AtgColors.stroke))),
-      child: Row(
-        crossAxisAlignment: CrossAxisAlignment.end,
+      decoration: BoxDecoration(
+        color: AtgColors.surface,
+        border: Border(top: BorderSide(color: AtgColors.stroke)),
+      ),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
         children: [
-          // The duplicate photo-picker control was removed; the file picker still accepts images.
-          IconButton(
-            tooltip: 'Attach a file',
-            onPressed: _sending || _uploadingAttachment || _recording ? null : _pickAndSendAttachment,
-            icon: _uploadingAttachment
-                ? const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2))
-                : const Icon(Icons.attach_file_rounded),
-          ),
-          IconButton(
-            tooltip: _recording ? 'Stop and send voice note' : 'Record voice note',
-            onPressed: _uploadingAttachment || _sending ? null : _toggleVoiceRecording,
-            icon: Icon(_recording ? Icons.stop_circle_outlined : Icons.mic_none_rounded,
-                color: _recording ? AtgColors.redText : null),
-          ),
-          Expanded(
-            child: TextField(
-              controller: _input,
-              focusNode: _focus,
-              enabled: !_sending && !_uploadingAttachment,
-              minLines: 1,
-              maxLines: 4,
-              textCapitalization: TextCapitalization.sentences,
-              textInputAction: TextInputAction.send,
-              onSubmitted: (_) => _send(),
-              style: TextStyle(fontSize: 14, color: AtgColors.ink),
-              decoration: atgInputDecoration(hint: 'Message or paste a link').copyWith(
-                contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+          if (_replyTo != null)
+            Padding(
+              padding: const EdgeInsets.fromLTRB(2, 0, 2, 8),
+              child: QuotedMessageCard(
+                author: _replyTo!.author,
+                text: _replyTo!.text,
+                hasAttachment: _replyTo!.attachmentUrl?.isNotEmpty == true,
+                onClear: () => setState(() => _replyTo = null),
               ),
             ),
-          ),
-          const SizedBox(width: 8),
-          SizedBox(
-            width: 46,
-            height: 46,
-            child: FilledButton(
-              onPressed: _sending || _uploadingAttachment || _recording ? null : _send,
-              style: FilledButton.styleFrom(
-                backgroundColor: AtgColors.primary,
-                foregroundColor: AtgColors.primaryForeground,
-                disabledBackgroundColor: AtgColors.primary.withValues(alpha: 0.45),
-                elevation: 0,
-                padding: EdgeInsets.zero,
-                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(13)),
+          Row(
+            crossAxisAlignment: CrossAxisAlignment.end,
+            children: [
+              IconButton(
+                tooltip: 'Attach a file',
+                onPressed: _sending || _uploadingAttachment || _recording
+                    ? null
+                    : _pickAndSendAttachment,
+                icon: _uploadingAttachment
+                    ? const SizedBox(
+                        width: 18,
+                        height: 18,
+                        child: CircularProgressIndicator(strokeWidth: 2),
+                      )
+                    : const Icon(Icons.attach_file_rounded),
               ),
-              child: _sending
-                  ? SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2, color: AtgColors.primaryForeground))
-                  : const Icon(Icons.send_rounded, size: 19),
-            ),
+              IconButton(
+                tooltip: _recording
+                    ? 'Stop and send voice note'
+                    : 'Record voice note',
+                onPressed: _uploadingAttachment || _sending
+                    ? null
+                    : _toggleVoiceRecording,
+                icon: Icon(
+                  _recording
+                      ? Icons.stop_circle_outlined
+                      : Icons.mic_none_rounded,
+                  color: _recording ? AtgColors.redText : null,
+                ),
+              ),
+              Expanded(
+                child: TextField(
+                  controller: _input,
+                  focusNode: _focus,
+                  enabled: !_sending && !_uploadingAttachment,
+                  minLines: 1,
+                  maxLines: 4,
+                  textCapitalization: TextCapitalization.sentences,
+                  textInputAction: TextInputAction.send,
+                  onSubmitted: (_) => _send(),
+                  style: TextStyle(fontSize: 14, color: AtgColors.ink),
+                  decoration:
+                      atgInputDecoration(hint: 'Message or paste a link')
+                          .copyWith(
+                    contentPadding: const EdgeInsets.symmetric(
+                      horizontal: 14,
+                      vertical: 12,
+                    ),
+                  ),
+                ),
+              ),
+              const SizedBox(width: 8),
+              SizedBox(
+                width: 46,
+                height: 46,
+                child: FilledButton(
+                  onPressed:
+                      _sending || _uploadingAttachment || _recording
+                          ? null
+                          : _send,
+                  style: FilledButton.styleFrom(
+                    backgroundColor: AtgColors.primary,
+                    foregroundColor: AtgColors.primaryForeground,
+                    disabledBackgroundColor:
+                        AtgColors.primary.withValues(alpha: 0.45),
+                    elevation: 0,
+                    padding: EdgeInsets.zero,
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(13),
+                    ),
+                  ),
+                  child: _sending
+                      ? SizedBox(
+                          width: 18,
+                          height: 18,
+                          child: CircularProgressIndicator(
+                            strokeWidth: 2,
+                            color: AtgColors.primaryForeground,
+                          ),
+                        )
+                      : const Icon(Icons.send_rounded, size: 19),
+                ),
+              ),
+            ],
           ),
         ],
       ),
     );
+  }
+
+  RoomMessage? _quotedMessage(int? messageId) {
+    if (messageId == null) return null;
+    for (final message in _messages) {
+      if (message.id == messageId) return message;
+    }
+    return null;
   }
 
   Widget _closedNotice() => Container(
@@ -474,6 +570,7 @@ class _RoomChatScreenState extends State<RoomChatScreen> {
 class _Bubble extends StatelessWidget {
   const _Bubble({
     required this.message,
+    required this.quotedMessage,
     required this.mine,
     required this.canDelete,
     required this.audioPlaying,
@@ -483,6 +580,7 @@ class _Bubble extends StatelessWidget {
   });
 
   final RoomMessage message;
+  final RoomMessage? quotedMessage;
   final bool mine;
   final bool canDelete;
   final bool audioPlaying;
@@ -555,6 +653,12 @@ class _Bubble extends StatelessWidget {
                 child: Padding(padding: const EdgeInsets.all(3), child: Icon(Icons.delete_outline_rounded, size: 16, color: AtgColors.muted)),
               ),
           ]),
+          if (quotedMessage != null)
+            QuotedMessageCard(
+              author: quotedMessage!.author,
+              text: quotedMessage!.text,
+              hasAttachment: quotedMessage!.attachmentUrl?.isNotEmpty == true,
+            ),
           const SizedBox(height: 3),
           if (message.attachmentUrl?.isNotEmpty == true) ...[
             _buildAttachment(context, message.attachmentUrl!),

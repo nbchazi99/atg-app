@@ -185,6 +185,51 @@ class RoomControllerTest {
     }
 
     @Test
+    void vipMemberCanSendAQuotedReplyInTheirRoom() {
+        Room deriv = new Room();
+        deriv.setId(2L);
+        deriv.setName("Deriv VIP");
+        member.setMembership(User.Membership.DERIV_VIP);
+        RoomMessage quoted = new RoomMessage();
+        quoted.setId(17L);
+        quoted.setRoomId(2L);
+        quoted.setText("Original message");
+        when(rooms.findById(2L)).thenReturn(Optional.of(deriv));
+        when(messages.findById(17L)).thenReturn(Optional.of(quoted));
+        when(messages.save(any(RoomMessage.class))).thenAnswer(invocation -> invocation.getArgument(0));
+        when(rooms.save(any(Room.class))).thenAnswer(invocation -> invocation.getArgument(0));
+
+        RoomMessage sent = controller.send(
+                2L, null, new Dtos.MessageReq("Quoted reply", null, null, 17L));
+
+        assertThat(sent.getReplyToMessageId()).isEqualTo(17L);
+        assertThat(sent.getText()).isEqualTo("Quoted reply");
+        verify(messages).save(sent);
+    }
+
+    @Test
+    void rejectsQuotedMessagesFromOutsideTheCurrentThread() {
+        Room community = new Room();
+        community.setId(1L);
+        community.setName("Community");
+        com.atg.api.model.RoomPost thread = new com.atg.api.model.RoomPost();
+        thread.setId(42L);
+        thread.setRoomId(1L);
+        RoomMessage roomMessage = new RoomMessage();
+        roomMessage.setId(17L);
+        roomMessage.setRoomId(1L);
+        when(rooms.findById(1L)).thenReturn(Optional.of(community));
+        when(posts.findById(42L)).thenReturn(Optional.of(thread));
+        when(messages.findById(17L)).thenReturn(Optional.of(roomMessage));
+
+        assertThatThrownBy(() -> controller.send(
+                1L, 42L, new Dtos.MessageReq("Quoted reply", null, null, 17L)))
+                .isInstanceOf(ResponseStatusException.class)
+                .extracting(error -> ((ResponseStatusException) error).getStatusCode())
+                .isEqualTo(HttpStatus.BAD_REQUEST);
+    }
+
+    @Test
     void marksNewAdminMessagesAndHistoricalAdminMessagesForBadges() {
         Room community = new Room();
         community.setId(1L);

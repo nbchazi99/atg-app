@@ -189,6 +189,14 @@ public class RoomController extends BaseController {
         if (threadId != null && !requireThread(id, threadId).isOpen()) {
             throw new ResponseStatusException(HttpStatus.CONFLICT, "This conversation is closed");
         }
+        Long replyToMessageId = req.replyToMessageId();
+        if (replyToMessageId != null) {
+            messages.findById(replyToMessageId)
+                    .filter(message -> Objects.equals(message.getRoomId(), id))
+                    .filter(message -> Objects.equals(message.getThreadId(), threadId))
+                    .orElseThrow(() -> bad(
+                            "The message you are replying to is not available in this chat"));
+        }
         String text = req.text() == null ? "" : req.text().trim();
         String attachmentUrl = req.attachmentUrl() == null ? "" : req.attachmentUrl().trim();
         String attachmentType = req.attachmentType() == null
@@ -200,7 +208,8 @@ public class RoomController extends BaseController {
                 && !List.of("IMAGE", "VIDEO", "AUDIO", "FILE").contains(attachmentType)) {
             throw bad("Unsupported attachment type");
         }
-        return saveMessage(room, user, threadId, text, attachmentUrl, attachmentType);
+        return saveMessage(
+                room, user, threadId, text, attachmentUrl, attachmentType, replyToMessageId);
     }
 
     private Room requireAccessibleRoom(Long roomId, User user) {
@@ -233,10 +242,17 @@ public class RoomController extends BaseController {
     private RoomMessage saveMessage(
             Room room, User user, Long threadId, String text,
             String attachmentUrl, String attachmentType) {
+        return saveMessage(room, user, threadId, text, attachmentUrl, attachmentType, null);
+    }
+
+    private RoomMessage saveMessage(
+            Room room, User user, Long threadId, String text,
+            String attachmentUrl, String attachmentType, Long replyToMessageId) {
         Long roomId = room.getId();
         RoomMessage m = new RoomMessage();
         m.setRoomId(roomId);
         m.setThreadId(threadId);
+        m.setReplyToMessageId(replyToMessageId);
         m.setAuthorId(user.getId());
         m.setAuthor(user.getName());
         m.setAuthorIsAdmin(user.getRole() == User.Role.ADMIN);

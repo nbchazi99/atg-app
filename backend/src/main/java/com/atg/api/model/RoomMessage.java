@@ -9,6 +9,7 @@ public class RoomMessage {
 
     private Long roomId;
     private Long threadId;
+    private Long replyToMessageId;
     private Long authorId;
     private String author;
     private Boolean authorIsAdmin;
@@ -24,6 +25,8 @@ public class RoomMessage {
     public void setRoomId(Long roomId) { this.roomId = roomId; }
     public Long getThreadId() { return threadId; }
     public void setThreadId(Long threadId) { this.threadId = threadId; }
+    public Long getReplyToMessageId() { return replyToMessageId; }
+    public void setReplyToMessageId(Long replyToMessageId) { this.replyToMessageId = replyToMessageId; }
     public Long getAuthorId() { return authorId; }
     public void setAuthorId(Long authorId) { this.authorId = authorId; }
     public String getAuthor() { return author; }

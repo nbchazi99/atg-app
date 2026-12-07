@@ -73,6 +73,18 @@ void main() {
     expect(settings.withdrawalMethods, ['EcoCash']);
   });
 
+  test('room messages preserve the quoted message id', () {
+    final message = RoomMessage.fromJson({
+      'id': 5,
+      'roomId': 2,
+      'replyToMessageId': 17,
+      'author': 'Trader',
+      'text': 'This is my reply',
+    });
+
+    expect(message.replyToMessageId, 17);
+  });
+
   test('money groups thousands and keeps two decimals', () {
     expect(money(25), r'$25.00');
     expect(money(1234.5), r'$1,234.50');

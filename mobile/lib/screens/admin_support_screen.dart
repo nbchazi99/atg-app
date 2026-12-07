@@ -606,7 +606,11 @@ class _AdminSupportTicketScreenState extends State<AdminSupportTicketScreen> {
             style: AtgText.tiny,
           ),
           if (quotedMessage != null)
-            SupportQuotedMessageCard(message: quotedMessage),
+            QuotedMessageCard(
+              author: quotedMessage.authorName,
+              text: quotedMessage.text,
+              hasAttachment: quotedMessage.attachmentUrls.isNotEmpty,
+            ),
           if (message.text.isNotEmpty) ...[
             const SizedBox(height: 4),
             Text(message.text, style: AtgText.bodySmall),

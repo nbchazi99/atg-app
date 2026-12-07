@@ -233,6 +233,7 @@ class RoomMessage {
     required this.id,
     required this.roomId,
     this.authorId,
+    this.replyToMessageId,
     required this.author,
     this.authorIsAdmin = false,
     this.authorAvatarUrl,
@@ -245,6 +246,7 @@ class RoomMessage {
   final int id;
   final int roomId;
   final int? authorId;
+  final int? replyToMessageId;
   final String author;
   final bool authorIsAdmin;
   final String? authorAvatarUrl;
@@ -257,6 +259,9 @@ class RoomMessage {
     id: _i(json['id']),
     roomId: _i(json['roomId']),
     authorId: json['authorId'] == null ? null : _i(json['authorId']),
+    replyToMessageId: json['replyToMessageId'] == null
+        ? null
+        : _i(json['replyToMessageId']),
     author: _s(json['author']) ?? '',
     authorIsAdmin: json['authorIsAdmin'] == true,
     authorAvatarUrl: _s(json['authorAvatarUrl']),

@@ -224,8 +224,10 @@ class _SupportTicketScreenState extends State<SupportTicketScreen> {
         if (!closed)
           SafeArea(top: false, child: Padding(padding: const EdgeInsets.fromLTRB(8, 8, 12, 12), child: Column(children: [
             if (_replyTo != null)
-              SupportQuotedMessageCard(
-                message: _replyTo!,
+              QuotedMessageCard(
+                author: _replyTo!.authorName,
+                text: _replyTo!.text,
+                hasAttachment: _replyTo!.attachmentUrls.isNotEmpty,
                 onClear: () => setState(() => _replyTo = null),
               ),
             if (_attachments.isNotEmpty)
@@ -299,7 +301,11 @@ class _SupportTicketScreenState extends State<SupportTicketScreen> {
                   child: Text(message.authorName, style: AtgText.tiny),
                 ),
               if (quotedMessage != null)
-                SupportQuotedMessageCard(message: quotedMessage),
+                  QuotedMessageCard(
+                    author: quotedMessage.authorName,
+                    text: quotedMessage.text,
+                    hasAttachment: quotedMessage.attachmentUrls.isNotEmpty,
+                  ),
               if (message.text.isNotEmpty)
                 Text(message.text, style: AtgText.bodySmall),
               SupportAttachmentList(urls: message.attachmentUrls),

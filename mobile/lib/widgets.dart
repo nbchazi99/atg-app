@@ -6,6 +6,62 @@ import 'linked_text.dart';
 import 'models.dart';
 import 'theme.dart';
 
+class QuotedMessageCard extends StatelessWidget {
+  const QuotedMessageCard({
+    super.key,
+    required this.author,
+    required this.text,
+    this.hasAttachment = false,
+    this.onClear,
+  });
+
+  final String author;
+  final String text;
+  final bool hasAttachment;
+  final VoidCallback? onClear;
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      margin: const EdgeInsets.only(top: 6, bottom: 6),
+      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+      decoration: BoxDecoration(
+        color: AtgColors.primarySoft,
+        borderRadius: BorderRadius.circular(8),
+        border: const Border(
+          left: BorderSide(color: AtgColors.gold, width: 3),
+        ),
+      ),
+      child: Row(
+        children: [
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text('Replying to $author', style: AtgText.tiny),
+                const SizedBox(height: 2),
+                Text(
+                  text.isEmpty ? (hasAttachment ? 'Attachment' : 'Message') : text,
+                  maxLines: 2,
+                  overflow: TextOverflow.ellipsis,
+                  style: AtgText.bodySmall,
+                ),
+              ],
+            ),
+          ),
+          if (onClear != null)
+            IconButton(
+              tooltip: 'Cancel quoted reply',
+              visualDensity: VisualDensity.compact,
+              onPressed: onClear,
+              icon: const Icon(Icons.close, size: 18),
+            ),
+        ],
+      ),
+    );
+  }
+}
+
 /// Connection state of the live updates channel. Green means the app is
 /// listening on the shared database and will refresh itself as things change.
 class LiveDot extends StatelessWidget {

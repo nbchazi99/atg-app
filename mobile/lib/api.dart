@@ -278,6 +278,7 @@ class Api {
     int? threadId,
     String? attachmentUrl,
     String? attachmentType,
+    int? replyToMessageId,
   }) async {
     final data = await _send(
       'POST',
@@ -287,6 +288,7 @@ class Api {
         'text': text,
         'attachmentUrl': ?attachmentUrl,
         'attachmentType': ?attachmentType,
+        'replyToMessageId': ?replyToMessageId,
       },
     );
     return RoomMessage.fromJson((data as Map).cast<String, dynamic>());

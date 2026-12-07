@@ -14,7 +14,6 @@ import 'api.dart';
 import 'app_state.dart';
 import 'models.dart';
 import 'session.dart';
-import 'theme.dart';
 import 'widgets.dart';
 
 /// Uploads and submits support attachments using the support API endpoints.
@@ -247,62 +246,6 @@ class SupportAttachmentList extends StatelessWidget {
         spacing: 8,
         runSpacing: 8,
         children: [for (final url in urls) _SupportAttachment(url: url)],
-      ),
-    );
-  }
-}
-
-class SupportQuotedMessageCard extends StatelessWidget {
-  const SupportQuotedMessageCard({
-    super.key,
-    required this.message,
-    this.onClear,
-  });
-
-  final SupportMessage message;
-  final VoidCallback? onClear;
-
-  @override
-  Widget build(BuildContext context) {
-    return Container(
-      margin: const EdgeInsets.only(top: 6, bottom: 6),
-      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
-      decoration: BoxDecoration(
-        color: AtgColors.primarySoft,
-        borderRadius: BorderRadius.circular(8),
-        border: const Border(
-          left: BorderSide(color: AtgColors.gold, width: 3),
-        ),
-      ),
-      child: Row(
-        children: [
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text('Replying to ${message.authorName}', style: AtgText.tiny),
-                const SizedBox(height: 2),
-                Text(
-                  message.text.isEmpty
-                      ? message.attachmentUrls.isNotEmpty
-                            ? 'Attachment'
-                            : 'Message'
-                      : message.text,
-                  maxLines: 2,
-                  overflow: TextOverflow.ellipsis,
-                  style: AtgText.bodySmall,
-                ),
-              ],
-            ),
-          ),
-          if (onClear != null)
-            IconButton(
-              tooltip: 'Cancel quoted reply',
-              visualDensity: VisualDensity.compact,
-              onPressed: onClear,
-              icon: const Icon(Icons.close, size: 18),
-            ),
-        ],
       ),
     );
   }

@@ -62,9 +62,14 @@ public final class Dtos {
     public record MessageReq(
             @Size(max = 2000, message = "Message must be 2000 characters or fewer") String text,
             @Size(max = 2048, message = "Attachment URL is too long") String attachmentUrl,
-            @Size(max = 16, message = "Attachment type is too long") String attachmentType) {
+            @Size(max = 16, message = "Attachment type is too long") String attachmentType,
+            Long replyToMessageId) {
         public MessageReq(String text, String attachmentUrl) {
-            this(text, attachmentUrl, null);
+            this(text, attachmentUrl, null, null);
+        }
+
+        public MessageReq(String text, String attachmentUrl, String attachmentType) {
+            this(text, attachmentUrl, attachmentType, null);
         }
     }
 
