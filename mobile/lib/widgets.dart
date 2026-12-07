@@ -28,7 +28,7 @@ class QuotedMessageCard extends StatelessWidget {
       decoration: BoxDecoration(
         color: AtgColors.primarySoft,
         borderRadius: BorderRadius.circular(8),
-        border: const Border(
+        border: Border(
           left: BorderSide(color: AtgColors.gold, width: 3),
         ),
       ),

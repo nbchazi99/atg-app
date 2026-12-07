@@ -202,7 +202,7 @@ class SupportMediaApi {
     String text,
     List<String> attachmentUrls, {
     int? replyToMessageId,
-  ) async {
+  }) async {
     final data = await _sendJson('api/support/tickets/$ticketId/messages', {
       'text': text,
       'attachmentUrls': attachmentUrls,

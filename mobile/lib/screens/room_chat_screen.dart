@@ -404,7 +404,7 @@ class _RoomChatScreenState extends State<RoomChatScreen> {
                                         color: AtgColors.primarySoft,
                                         borderRadius: BorderRadius.circular(14),
                                       ),
-                                      child: const Row(
+                                      child: Row(
                                         mainAxisSize: MainAxisSize.min,
                                         children: [
                                           Icon(Icons.reply_rounded,
