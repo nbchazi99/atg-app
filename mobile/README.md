@@ -86,8 +86,9 @@ cloud macOS runner. In Codemagic, choose `ios-unsigned` for an unsigned IPA or `
 code signing and upload to TestFlight. The signed workflow requires a paid Apple Developer Program
 membership and a Codemagic Developer Portal integration named `Codemagic`, plus an Apple
 Distribution certificate and App Store provisioning profile for `com.atg.atgmobile`. The GitHub
-workflow uploads `Runner-unsigned.ipa`; install it from Windows with Sideloadly (free Apple ID =
-7-day build, paid developer account = 1 year).
+workflow passes Codemagic's generated export options to Flutter so the App Store provisioning
+profile is used when exporting the signed IPA. The GitHub workflow uploads `Runner-unsigned.ipa`;
+install it from Windows with Sideloadly (free Apple ID = 7-day build, paid developer account = 1 year).
 
 ## Test
 
