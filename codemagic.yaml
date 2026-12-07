@@ -31,7 +31,39 @@ workflows:
     artifacts:
       - mobile/build/ios/ipa-unsigned/Runner-unsigned.ipa
       - mobile/build/ios/iphoneos/Runner.app
-    # To ship through TestFlight instead: connect your App Store Connect API key under
-    # Codemagic -> Teams -> Integrations, enable Apple code signing for this app, replace the
-    # last script with `flutter build ipa --release` and add an `app_store_connect` publishing
-    # block. That path requires a paid Apple Developer Program membership.
+    # Use the ios-testflight workflow below for a signed upload to App Store Connect.
+
+  ios-testflight:
+    name: ATG iOS (TestFlight)
+    instance_type: mac_mini_m2
+    max_build_duration: 60
+    integrations:
+      app_store_connect: ATG TestFlight
+    environment:
+      flutter: 3.47.9
+      xcode: latest
+      ios_signing:
+        distribution_type: app_store
+        bundle_identifier: com.atg.atgmobile
+    scripts:
+      - name: Install packages
+        script: |
+          cd mobile
+          flutter pub get
+      - name: Analyze and test
+        script: |
+          cd mobile
+          flutter analyze --no-fatal-infos
+          flutter test
+      - name: Configure iOS code signing
+        script: xcode-project use-profiles
+      - name: Build signed IPA
+        script: |
+          cd mobile
+          flutter build ipa --release --build-number=$CM_BUILD_NUMBER
+    artifacts:
+      - mobile/build/ios/ipa/*.ipa
+    publishing:
+      app_store_connect:
+        auth: integration
+        submit_to_testflight: true
