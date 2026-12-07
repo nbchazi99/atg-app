@@ -228,7 +228,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
                         child: const _NavigationRow(
                           icon: Icons.support_agent_rounded,
                           title: 'Help & Support',
-                          subtitle: 'Chat with ATG AI or follow a support ticket.',
+                          subtitle: 'File a request and follow replies from the ATG support team.',
                         ),
                       ),
                       const SizedBox(height: 14),
