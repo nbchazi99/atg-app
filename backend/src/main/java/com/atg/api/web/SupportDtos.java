@@ -36,13 +36,15 @@ public final class SupportDtos {
             String priority) {}
 
     public record MessageView(
-            Long id, Long conversationId, Long ticketId, Long authorId,
+            Long id, Long conversationId, Long ticketId, Long replyToMessageId, Long authorId,
             String authorName, String authorType, String text,
             List<String> attachmentUrls, boolean internalNote, LocalDateTime createdAt) {
         static MessageView of(SupportMessage row) {
-            return new MessageView(row.getId(), row.getConversationId(), row.getTicketId(),
-                    row.getAuthorId(), row.getAuthorName(), row.getAuthorType().name(),
-                    row.getText(), row.getAttachmentUrls(), row.isInternalNote(), row.getCreatedAt());
+            return new MessageView(
+                    row.getId(), row.getConversationId(), row.getTicketId(),
+                    row.getReplyToMessageId(), row.getAuthorId(), row.getAuthorName(),
+                    row.getAuthorType().name(), row.getText(), row.getAttachmentUrls(),
+                    row.isInternalNote(), row.getCreatedAt());
         }
     }
 
@@ -84,7 +86,8 @@ public final class SupportDtos {
     public record TicketMessageReq(
             @NotBlank @Size(max = 4000) String text,
             String guestToken,
-            List<String> attachmentUrls) {}
+            List<String> attachmentUrls,
+            Long replyToMessageId) {}
 
     public record GuestTicketAccessReq(@NotBlank String guestToken) {}
 

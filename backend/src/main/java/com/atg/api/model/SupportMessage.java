@@ -12,6 +12,7 @@ public class SupportMessage {
     private Long id;
     private Long conversationId;
     private Long ticketId;
+    private Long replyToMessageId;
     private Long authorId;
     private String authorName;
     private AuthorType authorType = AuthorType.USER;
@@ -26,6 +27,8 @@ public class SupportMessage {
     public void setConversationId(Long conversationId) { this.conversationId = conversationId; }
     public Long getTicketId() { return ticketId; }
     public void setTicketId(Long ticketId) { this.ticketId = ticketId; }
+    public Long getReplyToMessageId() { return replyToMessageId; }
+    public void setReplyToMessageId(Long replyToMessageId) { this.replyToMessageId = replyToMessageId; }
     public Long getAuthorId() { return authorId; }
     public void setAuthorId(Long authorId) { this.authorId = authorId; }
     public String getAuthorName() { return authorName; }

@@ -82,7 +82,8 @@ public class SupportController extends BaseController {
     public MessageView sendTicketMessage(
             @PathVariable Long id, @Valid @RequestBody TicketMessageReq request) {
         return MessageView.of(support.addTicketMessage(
-                id, me(), null, request.text(), request.attachmentUrls()));
+                    id, me(), null, request.text(), request.attachmentUrls(),
+                    request.replyToMessageId()));
     }
 
     @PatchMapping("/tickets/{id}/resolve")
@@ -121,7 +122,8 @@ public class SupportController extends BaseController {
     public MessageView sendGuestTicketMessage(
             @PathVariable Long id, @Valid @RequestBody TicketMessageReq request) {
         return MessageView.of(support.addTicketMessage(
-                id, null, request.guestToken(), request.text(), request.attachmentUrls()));
+                    id, null, request.guestToken(), request.text(), request.attachmentUrls(),
+                    request.replyToMessageId()));
     }
 
     @PatchMapping("/guest/tickets/{id}/resolve")

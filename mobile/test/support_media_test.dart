@@ -155,6 +155,33 @@ void main() {
     client.close();
   });
 
+  test('sends the referenced message id with a quoted ticket reply', () async {
+    http.Request? captured;
+    final client = MockClient((request) async {
+      captured = request;
+      return http.Response(
+        jsonEncode(_supportMessageJson(replyToMessageId: 17)),
+        200,
+      );
+    });
+    final media = SupportMediaApi(session, client: client);
+
+    final message = await media.sendTicketMessage(
+      42,
+      'Here is the detail',
+      const [],
+      replyToMessageId: 17,
+    );
+
+    expect(jsonDecode(captured!.body), {
+      'text': 'Here is the detail',
+      'attachmentUrls': [],
+      'replyToMessageId': 17,
+    });
+    expect(message.replyToMessageId, 17);
+    client.close();
+  });
+
   test('sends conversation messages with attachment URLs and parses both replies', () async {
     http.Request? captured;
     final client = MockClient((request) async {
@@ -244,6 +271,7 @@ void main() {
 
 Map<String, Object?> _supportMessageJson({
   int id = 1,
+  int? replyToMessageId,
   String authorName = 'Customer',
   String authorType = 'USER',
   String text = 'Please review this',
@@ -253,6 +281,7 @@ Map<String, Object?> _supportMessageJson({
   'id': id,
   'conversationId': 8,
   'ticketId': 42,
+  'replyToMessageId': replyToMessageId,
   'authorName': authorName,
   'authorType': authorType,
   'text': text,

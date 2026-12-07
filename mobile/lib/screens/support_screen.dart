@@ -119,16 +119,22 @@ class SupportTicketScreen extends StatefulWidget {
 
 class _SupportTicketScreenState extends State<SupportTicketScreen> {
   final _reply = TextEditingController();
+  final _replyFocus = FocusNode();
   final _media = SupportMediaApi(session);
   final List<String> _attachments = [];
   SupportTicketDetail? _detail;
+  SupportMessage? _replyTo;
   bool _busy = false;
   bool _uploading = false;
 
   @override
   void initState() { super.initState(); _load(); }
   @override
-  void dispose() { _reply.dispose(); super.dispose(); }
+  void dispose() {
+    _reply.dispose();
+    _replyFocus.dispose();
+    super.dispose();
+  }
 
   Future<void> _load() async {
     try {
@@ -163,10 +169,18 @@ class _SupportTicketScreenState extends State<SupportTicketScreen> {
     if (_busy || _uploading || (text.isEmpty && _attachments.isEmpty)) return;
     setState(() => _busy = true);
     try {
-      await _media.sendTicketMessage(widget.ticket.id, text, List<String>.of(_attachments));
+      await _media.sendTicketMessage(
+        widget.ticket.id,
+        text,
+        List<String>.of(_attachments),
+        replyToMessageId: _replyTo?.id,
+      );
       if (!mounted) return;
       _reply.clear();
-      setState(() => _attachments.clear());
+      setState(() {
+        _attachments.clear();
+        _replyTo = null;
+      });
       await _load();
       if (mounted) setState(() => _busy = false);
     } on ApiException catch (error) {
@@ -201,10 +215,19 @@ class _SupportTicketScreenState extends State<SupportTicketScreen> {
             const SizedBox(height: 10), Text(ticket.description, style: AtgText.bodySmall),
           ])),
           const SizedBox(height: 14),
-          for (final message in detail.messages) _messageBubble(message),
+          for (final message in detail.messages)
+            _messageBubble(
+              message,
+              canReply: !closed && !_busy && !_uploading,
+            ),
         ])),
         if (!closed)
           SafeArea(top: false, child: Padding(padding: const EdgeInsets.fromLTRB(8, 8, 12, 12), child: Column(children: [
+            if (_replyTo != null)
+              SupportQuotedMessageCard(
+                message: _replyTo!,
+                onClear: () => setState(() => _replyTo = null),
+              ),
             if (_attachments.isNotEmpty)
               Row(children: [
                 Expanded(child: SupportAttachmentList(urls: List<String>.of(_attachments))),
@@ -212,7 +235,7 @@ class _SupportTicketScreenState extends State<SupportTicketScreen> {
               ]),
             Row(crossAxisAlignment: CrossAxisAlignment.end, children: [
               IconButton(tooltip: 'Attach a file', onPressed: _busy || _uploading ? null : _pickAttachment, icon: _uploading ? const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2)) : const Icon(Icons.attach_file_rounded)),
-              Expanded(child: TextField(controller: _reply, minLines: 1, maxLines: 4, decoration: const InputDecoration(hintText: 'Reply to support…', border: OutlineInputBorder()), onSubmitted: (_) => _sendReply())),
+              Expanded(child: TextField(controller: _reply, focusNode: _replyFocus, minLines: 1, maxLines: 4, decoration: const InputDecoration(hintText: 'Reply to support…', border: OutlineInputBorder()), onSubmitted: (_) => _sendReply())),
               const SizedBox(width: 8),
               IconButton.filled(onPressed: _busy || _uploading ? null : _sendReply, icon: _busy ? const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2)) : const Icon(Icons.send_rounded)),
             ]),
@@ -221,16 +244,68 @@ class _SupportTicketScreenState extends State<SupportTicketScreen> {
     );
   }
 
-  Widget _messageBubble(SupportMessage message) {
+  SupportMessage? _quotedMessage(int? messageId) {
+    if (messageId == null) return null;
+    for (final message in _detail?.messages ?? const <SupportMessage>[]) {
+      if (message.id == messageId) return message;
+    }
+    return null;
+  }
+
+  Widget _messageBubble(SupportMessage message, {required bool canReply}) {
     final fromUser = message.authorType == 'USER';
-    return Align(alignment: fromUser ? Alignment.centerRight : Alignment.centerLeft,
-      child: Container(constraints: const BoxConstraints(maxWidth: 620), margin: const EdgeInsets.only(bottom: 9), padding: const EdgeInsets.all(12),
-        decoration: BoxDecoration(color: fromUser ? AtgColors.primarySoft : AtgColors.surface, border: Border.all(color: AtgColors.stroke), borderRadius: BorderRadius.circular(14)),
-        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-          if (!fromUser) Padding(padding: const EdgeInsets.only(bottom: 4), child: Text(message.authorName, style: AtgText.tiny)),
-          if (message.text.isNotEmpty) Text(message.text, style: AtgText.bodySmall),
-          SupportAttachmentList(urls: message.attachmentUrls),
-        ]),
+    final quotedMessage = _quotedMessage(message.replyToMessageId);
+    return Dismissible(
+      key: ValueKey(message.id),
+      direction: canReply ? DismissDirection.startToEnd : DismissDirection.none,
+      confirmDismiss: (_) async {
+        setState(() => _replyTo = message);
+        _replyFocus.requestFocus();
+        return false;
+      },
+      background: Container(
+        alignment: Alignment.centerLeft,
+        padding: const EdgeInsets.only(left: 20),
+        decoration: BoxDecoration(
+          color: AtgColors.primarySoft,
+          borderRadius: BorderRadius.circular(14),
+        ),
+        child: const Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Icon(Icons.reply_rounded, color: AtgColors.gold),
+            SizedBox(width: 6),
+            Text('Reply'),
+          ],
+        ),
+      ),
+      child: Align(
+        alignment: fromUser ? Alignment.centerRight : Alignment.centerLeft,
+        child: Container(
+          constraints: const BoxConstraints(maxWidth: 620),
+          margin: const EdgeInsets.only(bottom: 9),
+          padding: const EdgeInsets.all(12),
+          decoration: BoxDecoration(
+            color: fromUser ? AtgColors.primarySoft : AtgColors.surface,
+            border: Border.all(color: AtgColors.stroke),
+            borderRadius: BorderRadius.circular(14),
+          ),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              if (!fromUser)
+                Padding(
+                  padding: const EdgeInsets.only(bottom: 4),
+                  child: Text(message.authorName, style: AtgText.tiny),
+                ),
+              if (quotedMessage != null)
+                SupportQuotedMessageCard(message: quotedMessage),
+              if (message.text.isNotEmpty)
+                Text(message.text, style: AtgText.bodySmall),
+              SupportAttachmentList(urls: message.attachmentUrls),
+            ],
+          ),
+        ),
       ),
     );
   }

@@ -589,6 +589,7 @@ class _AdminSupportTicketScreenState extends State<AdminSupportTicketScreen> {
 
   Widget _messageBubble(SupportMessage message) {
     final internal = message.internalNote;
+    final quotedMessage = _quotedMessage(message.replyToMessageId);
     return Container(
       margin: const EdgeInsets.only(bottom: 8),
       padding: const EdgeInsets.all(12),
@@ -604,6 +605,8 @@ class _AdminSupportTicketScreenState extends State<AdminSupportTicketScreen> {
             '${message.authorName}${internal ? ' · INTERNAL NOTE' : ''}',
             style: AtgText.tiny,
           ),
+          if (quotedMessage != null)
+            SupportQuotedMessageCard(message: quotedMessage),
           if (message.text.isNotEmpty) ...[
             const SizedBox(height: 4),
             Text(message.text, style: AtgText.bodySmall),
@@ -612,6 +615,14 @@ class _AdminSupportTicketScreenState extends State<AdminSupportTicketScreen> {
         ],
       ),
     );
+  }
+
+  SupportMessage? _quotedMessage(int? messageId) {
+    if (messageId == null) return null;
+    for (final message in _detail?.messages ?? const <SupportMessage>[]) {
+      if (message.id == messageId) return message;
+    }
+    return null;
   }
 }
 

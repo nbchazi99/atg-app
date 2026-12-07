@@ -714,6 +714,7 @@ class SupportMessage {
     required this.text,
     required this.internalNote,
     this.ticketId,
+    this.replyToMessageId,
     this.authorId,
     this.attachmentUrls = const [],
     this.createdAt,
@@ -722,6 +723,7 @@ class SupportMessage {
   final int id;
   final int conversationId;
   final int? ticketId;
+  final int? replyToMessageId;
   final int? authorId;
   final String authorName;
   final String authorType;
@@ -734,6 +736,9 @@ class SupportMessage {
     id: _i(json['id']),
     conversationId: _i(json['conversationId']),
     ticketId: json['ticketId'] == null ? null : _i(json['ticketId']),
+    replyToMessageId: json['replyToMessageId'] == null
+        ? null
+        : _i(json['replyToMessageId']),
     authorId: json['authorId'] == null ? null : _i(json['authorId']),
     authorName: _s(json['authorName']) ?? '',
     authorType: _s(json['authorType']) ?? 'USER',

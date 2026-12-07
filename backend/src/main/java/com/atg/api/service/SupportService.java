@@ -31,6 +31,7 @@ import java.util.HexFormat;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.Objects;
 import java.util.Set;
 import java.util.UUID;
 
@@ -186,14 +187,24 @@ public class SupportService {
         return messages.findByConversationIdOrderByCreatedAtAsc(ticket.getConversationId()).stream().filter(row -> includeInternal || !row.isInternalNote()).toList();
     }
 
-    public SupportMessage addTicketMessage(Long ticketId, User user, String guestToken, String text, List<String> attachmentUrls) {
+    public SupportMessage addTicketMessage(
+            Long ticketId, User user, String guestToken, String text,
+            List<String> attachmentUrls, Long replyToMessageId) {
         SupportTicket ticket = requireTicket(ticketId);
         requireTicketAccess(ticket, user, guestToken);
         if (ticket.getStatus() == SupportTicket.Status.RESOLVED || ticket.getStatus() == SupportTicket.Status.CLOSED) throw new ResponseStatusException(HttpStatus.CONFLICT, "This ticket is closed.");
         validateAttachments(attachmentUrls);
+        if (replyToMessageId != null) {
+            messages.findById(replyToMessageId)
+                    .filter(row -> Objects.equals(row.getConversationId(), ticket.getConversationId()))
+                    .filter(row -> !row.isInternalNote())
+                    .orElseThrow(() -> new ResponseStatusException(
+                            HttpStatus.BAD_REQUEST, "The message you are replying to is not available on this ticket."));
+        }
         SupportMessage message = new SupportMessage();
         message.setConversationId(ticket.getConversationId());
         message.setTicketId(ticket.getId());
+        message.setReplyToMessageId(replyToMessageId);
         message.setAuthorId(user == null ? null : user.getId());
         message.setAuthorName(user == null ? ticket.getContactName() : safeName(user));
         message.setAuthorType(SupportMessage.AuthorType.USER);
