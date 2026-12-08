@@ -63,7 +63,7 @@ The iOS client uses StoreKit for paid digital content. Android and web continue 
 EcoCash flow. Before submitting an iOS version:
 
 - Create the Deriv and Weltrade VIP products in App Store Connect as **non-renewing subscriptions**,
-  with a 30-day access term and product IDs `com.atg.atgmobile.vip.deriv.30d` and
+  with a 30-day access term and product IDs `com.atg.atgmobile.vip.deriv.30d.v2` and
   `com.atg.atgmobile.vip.weltrade.30d`.
 - Create one **non-consumable** product for every paid course. Its product ID is
   `com.atg.atgmobile.course.<courseId>`; replace `<courseId>` with that course's numeric ATG ID.

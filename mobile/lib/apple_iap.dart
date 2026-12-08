@@ -11,7 +11,7 @@ class AppleIap {
 
   static final AppleIap instance = AppleIap._();
 
-  static const derivVipProductId = 'com.atg.atgmobile.vip.deriv.30d';
+  static const derivVipProductId = 'com.atg.atgmobile.vip.deriv.30d.v2';
   static const weltradeVipProductId = 'com.atg.atgmobile.vip.weltrade.30d';
   static const courseProductPrefix = 'com.atg.atgmobile.course.';
 

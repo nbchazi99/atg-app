@@ -21,7 +21,7 @@ import java.util.regex.Pattern;
 @Service
 public class AppleIapService {
 
-    public static final String DERIV_VIP_PRODUCT_ID = "com.atg.atgmobile.vip.deriv.30d";
+    public static final String DERIV_VIP_PRODUCT_ID = "com.atg.atgmobile.vip.deriv.30d.v2";
     public static final String WELTRADE_VIP_PRODUCT_ID = "com.atg.atgmobile.vip.weltrade.30d";
     public static final String COURSE_PRODUCT_PREFIX = "com.atg.atgmobile.course.";
 
