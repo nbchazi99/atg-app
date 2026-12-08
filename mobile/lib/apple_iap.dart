@@ -18,6 +18,7 @@ class AppleIap {
   final InAppPurchase _store = InAppPurchase.instance;
   bool _purchaseInProgress = false;
   final Map<String, ProductDetails> _products = {};
+  Future<void> _productQueryTail = Future<void>.value();
   StreamSubscription<List<PurchaseDetails>>? _purchaseSubscription;
   Api? _api;
   String? _activeProductId;
@@ -41,22 +42,42 @@ class AppleIap {
     );
   }
 
-  Future<ProductDetails?> product(String productId) async {
+  Future<Map<String, ProductDetails>> products(Set<String> productIds) async {
+    final previousQuery = _productQueryTail;
+    final queryComplete = Completer<void>();
+    _productQueryTail = queryComplete.future;
+    await previousQuery;
+
     try {
-      final cached = _products[productId];
-      if (cached != null) return cached;
-      if (!await _store.isAvailable()) return null;
-      final response = await _store.queryProductDetails({productId});
-      if (response.error != null) throw ApiException(response.error!.message);
-      if (response.productDetails.isEmpty) return null;
-      final product = response.productDetails.first;
-      _products[productId] = product;
-      return product;
+      final missingIds =
+          productIds.where((id) => !_products.containsKey(id)).toSet();
+      if (missingIds.isNotEmpty && await _store.isAvailable()) {
+        final response = await _store.queryProductDetails(missingIds);
+        if (response.error != null) {
+          throw ApiException(response.error!.message);
+        }
+        for (final product in response.productDetails) {
+          if (missingIds.contains(product.id)) {
+            _products[product.id] = product;
+          }
+        }
+      }
+
+      return {
+        for (final productId in productIds)
+          if (_products[productId] != null) productId: _products[productId]!,
+      };
     } on ApiException {
       rethrow;
     } catch (error) {
       throw ApiException('Could not load App Store product details: $error');
+    } finally {
+      queryComplete.complete();
     }
+  }
+
+  Future<ProductDetails?> product(String productId) async {
+    return (await products({productId}))[productId];
   }
 
   Future<bool> purchase(String productId, Api api) async {

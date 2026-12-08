@@ -73,14 +73,16 @@ class _ProfileScreenState extends State<ProfileScreen> {
       });
       if (defaultTargetPlatform == TargetPlatform.iOS) {
         try {
-          final storeProducts = await Future.wait([
-            AppleIap.instance.product(AppleIap.derivVipProductId),
-            AppleIap.instance.product(AppleIap.weltradeVipProductId),
-          ]);
+          final storeProducts = await AppleIap.instance.products({
+            AppleIap.derivVipProductId,
+            AppleIap.weltradeVipProductId,
+          });
           if (!mounted) return;
           setState(() {
-            _derivStorePrice = storeProducts[0]?.price;
-            _weltradeStorePrice = storeProducts[1]?.price;
+            _derivStorePrice =
+                storeProducts[AppleIap.derivVipProductId]?.price;
+            _weltradeStorePrice =
+                storeProducts[AppleIap.weltradeVipProductId]?.price;
           });
         } on ApiException catch (e) {
           if (mounted) showToast(context, e.message);
