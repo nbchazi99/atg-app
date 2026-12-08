@@ -136,7 +136,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
       return;
     }
     final amount = settings == null
-        ? 0
+        ? 0.0
         : type == 'VIP_DERIV'
         ? settings.derivVipPrice
         : settings.weltradeVipPrice;
