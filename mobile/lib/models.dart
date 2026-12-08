@@ -21,6 +21,7 @@ class AppUser {
     required this.role,
     required this.membership,
     required this.points,
+    this.appAccountToken,
     this.createdAt,
     this.avatarUrl,
   });
@@ -32,6 +33,7 @@ class AppUser {
   final String role;
   final String membership;
   final int points;
+  final String? appAccountToken;
   final String? createdAt;
   final String? avatarUrl;
 
@@ -45,6 +47,7 @@ class AppUser {
     role: _s(json['role']) ?? 'USER',
     membership: _s(json['membership']) ?? 'NONE',
     points: _i(json['points']),
+    appAccountToken: _s(json['appAccountToken']),
     createdAt: _s(json['createdAt']),
     avatarUrl: _s(json['avatarUrl']),
   );
@@ -279,6 +282,7 @@ class WalletTx {
     required this.description,
     required this.status,
     required this.amount,
+    this.currency = 'USD',
     this.createdAt,
   });
 
@@ -287,6 +291,7 @@ class WalletTx {
   final String description;
   final String status;
   final double amount;
+  final String currency;
   final String? createdAt;
 
   factory WalletTx.fromJson(Map<String, dynamic> json) => WalletTx(
@@ -295,6 +300,7 @@ class WalletTx {
     description: _s(json['description']) ?? '',
     status: _s(json['status']) ?? 'PENDING',
     amount: _d(json['amount']),
+    currency: _s(json['currency']) ?? 'USD',
     createdAt: _s(json['createdAt']),
   );
 }
@@ -426,6 +432,7 @@ class Purchase {
     required this.type,
     required this.status,
     required this.amount,
+    this.currency = 'USD',
     this.courseId,
     this.proofUrl,
     this.adminNote,
@@ -436,6 +443,7 @@ class Purchase {
   final String type;
   final String status;
   final double amount;
+  final String currency;
   final int? courseId;
   final String? proofUrl;
   final String? adminNote;
@@ -446,6 +454,7 @@ class Purchase {
     type: _s(json['type']) ?? '',
     status: _s(json['status']) ?? 'PENDING',
     amount: _d(json['amount']),
+    currency: _s(json['currency']) ?? 'USD',
     courseId: json['courseId'] == null ? null : _i(json['courseId']),
     proofUrl: _s(json['proofUrl']),
     adminNote: _s(json['adminNote']),

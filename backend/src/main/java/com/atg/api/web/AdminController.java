@@ -101,7 +101,7 @@ public class AdminController extends BaseController {
                 Map.of("userId", admin.getId(), "kind", "profile"));
         return new Dtos.AuthRes(jwt.generate(
                 admin.getEmail(), admin.getRole().name(), admin.getTokenVersion()),
-                Dtos.UserView.of(admin));
+                Dtos.UserView.authenticated(admin));
     }
 
     @PostMapping("/users/{id}/assign-admin")

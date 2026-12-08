@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
 import 'api.dart';
+import 'apple_iap.dart';
 import 'app_state.dart' as state;
 import 'push.dart';
 import 'realtime.dart';
@@ -24,6 +25,7 @@ Future<void> main() async {
   state.session = await Session.load();
   _setSystemUiOverlayStyle(state.session.isDarkMode);
   state.api = Api(state.session);
+  AppleIap.instance.start(state.api);
   state.realtime = Realtime(
     server: () => state.session.server,
     token: () => state.session.token ?? '',

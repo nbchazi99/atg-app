@@ -33,4 +33,8 @@ public class PurchaseRequestRepository extends AbstractFirestoreStore<PurchaseRe
         if (orderId == null || orderId.isBlank()) return Optional.empty();
         return queryWhere("paymentOrderId", orderId).stream().findFirst();
     }
+
+    public Optional<PurchaseRequest> findByAppleTransactionId(String transactionId) {
+        return findByPaymentOrderId("apple:" + transactionId);
+    }
 }

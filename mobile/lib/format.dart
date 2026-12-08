@@ -7,10 +7,11 @@ String _group(String digits) {
   return buffer.toString();
 }
 
-String money(num value) {
+String money(num value, {String currency = 'USD'}) {
   final fixed = value.toDouble().toStringAsFixed(2);
   final parts = fixed.split('.');
-  return '\$${_group(parts[0])}.${parts[1]}';
+  final prefix = currency == 'USD' ? '\$' : '$currency ';
+  return '$prefix${_group(parts[0])}.${parts[1]}';
 }
 
 String price(num value) {

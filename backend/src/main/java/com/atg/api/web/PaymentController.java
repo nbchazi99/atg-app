@@ -2,8 +2,10 @@ package com.atg.api.web;
 
 import com.atg.api.model.PaymentTransaction;
 import com.atg.api.model.User;
+import com.atg.api.service.AppleIapService;
 import com.atg.api.repo.UserRepository;
 import com.atg.api.service.PaymentService;
+import jakarta.validation.Valid;
 import jakarta.validation.Valid;
 import org.springframework.web.bind.annotation.*;
 
@@ -15,10 +17,17 @@ import java.util.Map;
 public class PaymentController extends BaseController {
 
     private final PaymentService payments;
+    private final AppleIapService appleIap;
 
-    public PaymentController(UserRepository users, PaymentService payments) {
+    public PaymentController(UserRepository users, PaymentService payments, AppleIapService appleIap) {
         super(users);
         this.payments = payments;
+        this.appleIap = appleIap;
+    }
+
+    @PostMapping("/apple/verify")
+    public Map<String, Object> verifyApplePurchase(@Valid @RequestBody Dtos.ApplePurchaseReq req) {
+        return appleIap.verifyPurchase(me(), req.productId(), req.signedTransaction());
     }
 
     /** Creates a gateway order; the EcoCash prompt is pushed to the customer's phone. */

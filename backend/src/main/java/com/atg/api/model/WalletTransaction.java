@@ -15,6 +15,7 @@ public class WalletTransaction {
     private Type type;
     private String description;
     private BigDecimal amount = BigDecimal.ZERO;
+    private String currency = "USD";
     private Status status = Status.PENDING;
     private LocalDateTime createdAt = LocalDateTime.now(ZoneOffset.UTC);
 
@@ -28,6 +29,8 @@ public class WalletTransaction {
     public void setDescription(String description) { this.description = description; }
     public BigDecimal getAmount() { return amount; }
     public void setAmount(BigDecimal amount) { this.amount = amount; }
+    public String getCurrency() { return currency; }
+    public void setCurrency(String currency) { this.currency = currency; }
     public Status getStatus() { return status; }
     public void setStatus(Status status) { this.status = status; }
     public LocalDateTime getCreatedAt() { return createdAt; }

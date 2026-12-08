@@ -38,12 +38,21 @@ public final class Dtos {
             String password) {}
 
     public record UserView(Long id, String name, String email, String phone, String role,
-                           int points, String membership, String createdAt, String avatarUrl) {
+                           int points, String membership, String createdAt, String avatarUrl,
+                           String appAccountToken) {
         public static UserView of(User u) {
+            return create(u, null);
+        }
+
+        public static UserView authenticated(User u) {
+            return create(u, u.getAppAccountToken());
+        }
+
+        private static UserView create(User u, String appAccountToken) {
             return new UserView(u.getId(), u.getName(), u.getEmail(), u.getPhone(),
                     u.getRole().name(), u.getPoints(), u.getMembership().name(),
                     u.getCreatedAt() == null ? null : u.getCreatedAt().toString(),
-                    u.getAvatarUrl());
+                    u.getAvatarUrl(), appAccountToken);
         }
     }
 
@@ -111,6 +120,10 @@ public final class Dtos {
             this(type, courseId, senderPhone, null);
         }
     }
+
+    public record ApplePurchaseReq(
+            @NotBlank @Size(max = 200) String productId,
+            @NotBlank @Size(max = 20000) String signedTransaction) {}
 
     public record DepositIntentReq(@NotBlank String broker, @NotBlank String clientId,
                                    @NotNull BigDecimal amount, @NotBlank String wallet) {}

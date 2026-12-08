@@ -51,6 +51,9 @@ class Session extends ChangeNotifier {
     await _prefs.setString('phone', user.phone);
     await _prefs.setString('role', user.role);
     await _prefs.setString('membership', user.membership);
+    if (user.appAccountToken != null) {
+      await _prefs.setString('appAccountToken', user.appAccountToken!);
+    }
     await _prefs.setInt('points', user.points);
     if (user.avatarUrl == null || user.avatarUrl!.isEmpty) {
       await _prefs.remove('avatarUrl');
@@ -72,6 +75,7 @@ class Session extends ChangeNotifier {
     await _prefs.remove('phone');
     await _prefs.remove('role');
     await _prefs.remove('membership');
+    await _prefs.remove('appAccountToken');
     await _prefs.remove('points');
     await _prefs.remove('avatarUrl');
     notifyListeners();
@@ -84,6 +88,7 @@ class Session extends ChangeNotifier {
   String get phone => _prefs.getString('phone') ?? '';
   String get role => _prefs.getString('role') ?? 'USER';
   String get membership => _prefs.getString('membership') ?? 'NONE';
+  String? get appAccountToken => _prefs.getString('appAccountToken');
   int get points => _prefs.getInt('points') ?? 0;
   String? get avatarUrl {
     final value = _prefs.getString('avatarUrl');

@@ -13,10 +13,14 @@ import com.atg.api.repo.WithdrawalRequestRepository;
 import org.junit.jupiter.api.Test;
 
 import java.math.BigDecimal;
+import java.time.LocalDateTime;
+import java.time.ZoneOffset;
 import java.util.Optional;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertSame;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
@@ -52,8 +56,10 @@ class WalletServiceTest {
 
         assertSame(purchase, result);
         assertEquals(User.Membership.DERIV_VIP, user.getMembership());
+        assertNotNull(purchase.getMembershipExpiresAt());
+        assertTrue(purchase.getMembershipExpiresAt()
+                .isAfter(LocalDateTime.now(ZoneOffset.UTC).plusDays(29)));
         verify(users).save(user);
-        verify(purchases, never()).save(any(PurchaseRequest.class));
         verify(transactions, never()).save(any());
     }
 
@@ -78,6 +84,7 @@ class WalletServiceTest {
         service.applyApprovedPurchase(purchase);
 
         assertEquals(User.Membership.BOTH_VIP, user.getMembership());
+        assertNotNull(purchase.getMembershipExpiresAt());
         verify(users).save(user);
     }
 }

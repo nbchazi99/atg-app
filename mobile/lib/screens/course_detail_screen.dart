@@ -1,6 +1,8 @@
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 
 import '../api.dart';
+import '../apple_iap.dart';
 import '../app_state.dart';
 import '../format.dart';
 import '../linked_text.dart';
@@ -26,6 +28,7 @@ class _CourseDetailScreenState extends State<CourseDetailScreen> {
   CourseDetail? _detail;
   bool _loading = true;
   bool _buying = false;
+  String? _storePrice;
   String? _error;
   VoidCallback? _unbind;
 
@@ -51,6 +54,16 @@ class _CourseDetailScreenState extends State<CourseDetailScreen> {
         _loading = false;
         _error = null;
       });
+      if (defaultTargetPlatform == TargetPlatform.iOS && detail.course.price > 0) {
+        try {
+          final storeProduct = await AppleIap.instance.product(
+            AppleIap.instance.courseProductId(detail.course.id),
+          );
+          if (mounted) setState(() => _storePrice = storeProduct?.price);
+        } on ApiException {
+          if (mounted) setState(() => _storePrice = null);
+        }
+      }
     } on ApiException catch (e) {
       if (!mounted) return;
       setState(() {
@@ -64,17 +77,22 @@ class _CourseDetailScreenState extends State<CourseDetailScreen> {
     if (_buying) return;
     setState(() => _buying = true);
     try {
-      final paid = await Navigator.of(context).push<bool>(
-        MaterialPageRoute(
-          builder: (_) => PaymentCheckoutScreen(
-            type: 'COURSE',
-            courseId: course.id,
-            serviceName: course.title,
-            amount: course.price,
-            prefillPhone: session.phone,
-          ),
-        ),
-      );
+      final paid = defaultTargetPlatform == TargetPlatform.iOS
+          ? await AppleIap.instance.purchase(
+              AppleIap.instance.courseProductId(course.id),
+              api,
+            )
+          : await Navigator.of(context).push<bool>(
+              MaterialPageRoute(
+                builder: (_) => PaymentCheckoutScreen(
+                  type: 'COURSE',
+                  courseId: course.id,
+                  serviceName: course.title,
+                  amount: course.price,
+                  prefillPhone: session.phone,
+                ),
+              ),
+            );
       if (!mounted) return;
       setState(() => _buying = false);
       if (paid == true) {
@@ -209,9 +227,11 @@ class _CourseDetailScreenState extends State<CourseDetailScreen> {
                                       color: AtgColors.gold,
                                     ),
                                     const SizedBox(width: 8),
-                                    const Expanded(
+                                    Expanded(
                                       child: Text(
-                                        'Approve the EcoCash prompt on your phone. The course unlocks automatically after payment is confirmed.',
+                                        defaultTargetPlatform == TargetPlatform.iOS
+                                            ? 'Pay securely through the App Store. Course access unlocks after Apple confirms your purchase.'
+                                            : 'Approve the EcoCash prompt on your phone. The course unlocks automatically after payment is confirmed.',
                                         style: AtgText.small,
                                       ),
                                     ),
@@ -221,7 +241,9 @@ class _CourseDetailScreenState extends State<CourseDetailScreen> {
                               const SizedBox(height: 14),
                               PrimaryButton(
                                 label:
-                                    'Buy this course · ${money(detail.course.price)}',
+                                    defaultTargetPlatform == TargetPlatform.iOS
+                                        ? 'Buy with App Store${_storePrice == null ? '' : ' · $_storePrice'}'
+                                        : 'Buy this course · ${money(detail.course.price)}',
                                 loading: _buying,
                                 onPressed: () => _buy(detail.course),
                               ),
@@ -290,7 +312,11 @@ class _CourseDetailScreenState extends State<CourseDetailScreen> {
               ),
               const Spacer(),
               Text(
-                course.price <= 0 ? 'Free' : money(course.price),
+                course.price <= 0
+                    ? 'Free'
+                    : defaultTargetPlatform == TargetPlatform.iOS
+                    ? (_storePrice ?? 'App Store price')
+                    : money(course.price),
                 style: TextStyle(
                   fontSize: 20,
                   fontWeight: FontWeight.w800,

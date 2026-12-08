@@ -44,11 +44,12 @@ public class AuthController {
         user.setPasswordHash(encoder.encode(req.password()));
         user.setRole(User.Role.USER);
         user.setMembership(User.Membership.NONE);
+        user.setAppAccountToken(java.util.UUID.randomUUID().toString());
         users.save(user);
         realtime.publish(RealtimeHub.USERS, java.util.Map.of("userId", user.getId(), "kind", "registered"));
         return new Dtos.AuthRes(
                 jwt.generate(user.getEmail(), user.getRole().name(), user.getTokenVersion()),
-                Dtos.UserView.of(user));
+                Dtos.UserView.authenticated(user));
     }
 
     @PostMapping("/login")
@@ -60,7 +61,7 @@ public class AuthController {
         }
         return new Dtos.AuthRes(
                 jwt.generate(user.getEmail(), user.getRole().name(), user.getTokenVersion()),
-                Dtos.UserView.of(user));
+                Dtos.UserView.authenticated(user));
     }
 
     @PostMapping("/password-reset/request")

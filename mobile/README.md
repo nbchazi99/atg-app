@@ -1,11 +1,11 @@
 # ATG Mobile (Flutter)
 
 Cross-platform client for **ATG — Accurate Trading Group**, sharing one codebase between Android and iOS.
-It talks to the Spring Boot API in `../backend` (JWT auth, single PostgreSQL/H2 database), so both
-platforms read and write the same accounts, signals, rooms, wallets and requests.
+It talks to the Spring Boot API in `../backend`, so both platforms read and write the same accounts,
+signals, rooms, wallets and requests.
 
-Paid course and VIP checkout uses an in-app EcoCash prompt; payment status is confirmed by the API,
-and the customer does not leave the app.
+Paid course and VIP checkout uses Apple In-App Purchase on iOS and the existing EcoCash flow on
+other platforms.
 
 ## Requirements
 
@@ -57,9 +57,37 @@ flutter build ipa --release                 # requires -DARB signing identity
 The iOS build cannot be produced on Windows; the Dart code, assets and plugins are already
 platform-agnostic, so the same source compiles unchanged on a Mac.
 
+## App Store purchase setup
+
+The iOS client uses StoreKit for paid digital content. Android and web continue to use the existing
+EcoCash flow. Before submitting an iOS version:
+
+- Create the Deriv and Weltrade VIP products in App Store Connect as **non-renewing subscriptions**,
+  with a 30-day access term and product IDs `com.atg.atgmobile.vip.deriv.30d` and
+  `com.atg.atgmobile.vip.weltrade.30d`.
+- Create one **non-consumable** product for every paid course. Its product ID is
+  `com.atg.atgmobile.course.<courseId>`; replace `<courseId>` with that course's numeric ATG ID.
+  Courses created later need a corresponding App Store product before they can be bought on iOS.
+- Set the App Store prices and localizations there. The iOS app shows Apple's localized product
+  price; the existing admin price fields continue to govern EcoCash purchases on other platforms.
+- In the production API environment, set `APPLE_APP_ID` to the numeric Apple ID shown for this app
+  in App Store Connect. The server verifies Apple's signed transaction using the App Store bundle
+  ID `com.atg.atgmobile` and the signed-in ATG account token; never accept a client-only success
+  signal as proof of purchase.
+- Test purchases with TestFlight sandbox accounts, verify courses and VIP access on the backend, and
+  confirm new VIP access expires after 30 days. Existing VIP entitlements without an expiry remain
+  grandfathered.
+
+Submit the IAP products alongside the first app version that uses them. Complete the app's privacy
+policy, support URL, age rating, screenshots, pricing/availability, export compliance and review
+contact information. In **App Review Information**, give Apple a working review account and explain
+how to reach sample courses and purchase screens. Keep the backend available for review. Review
+Apple's [App Review Guidelines](https://developer.apple.com/app-store/review/guidelines/) before
+submission.
+
 ## iOS project state
 
-- Bundle id `com.atg.atg_mobile` (Runner and RunnerTests), display name `ATG`, deployment target 15.0,
+- Bundle id `com.atg.atgmobile` (Runner and RunnerTests), display name `ATG`, deployment target 15.0,
   iPhone + iPad.
 - Swift Package Manager integration (`FlutterGeneratedPluginSwiftPackage` in the Xcode project), so no
   `Podfile` is needed; Flutter resolves the plugin package on the first Mac build.

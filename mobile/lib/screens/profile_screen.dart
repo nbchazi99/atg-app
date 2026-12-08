@@ -1,7 +1,9 @@
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:image_picker/image_picker.dart';
 
 import '../api.dart';
+import '../apple_iap.dart';
 import '../app_state.dart';
 import '../format.dart';
 import '../models.dart';
@@ -29,6 +31,8 @@ class _ProfileScreenState extends State<ProfileScreen> {
   bool _loading = true;
   bool _ordering = false;
   String? _pendingType;
+  String? _derivStorePrice;
+  String? _weltradeStorePrice;
   VoidCallback? _unbind;
 
   @override
@@ -67,6 +71,21 @@ class _ProfileScreenState extends State<ProfileScreen> {
         _settings = results[3] as Settings;
         _loading = false;
       });
+      if (defaultTargetPlatform == TargetPlatform.iOS) {
+        try {
+          final storeProducts = await Future.wait([
+            AppleIap.instance.product(AppleIap.derivVipProductId),
+            AppleIap.instance.product(AppleIap.weltradeVipProductId),
+          ]);
+          if (!mounted) return;
+          setState(() {
+            _derivStorePrice = storeProducts[0]?.price;
+            _weltradeStorePrice = storeProducts[1]?.price;
+          });
+        } on ApiException catch (e) {
+          if (mounted) showToast(context, e.message);
+        }
+      }
     } on ApiException catch (e) {
       if (!mounted) return;
       setState(() => _loading = false);
@@ -110,15 +129,18 @@ class _ProfileScreenState extends State<ProfileScreen> {
 
   Future<void> _join(String type) async {
     if (_ordering) return;
+    final isIos = defaultTargetPlatform == TargetPlatform.iOS;
     final settings = _settings;
-    if (settings == null) {
+    if (!isIos && settings == null) {
       showToast(context, 'Membership prices are still loading');
       return;
     }
-    final amount = type == 'VIP_DERIV'
+    final amount = settings == null
+        ? 0
+        : type == 'VIP_DERIV'
         ? settings.derivVipPrice
         : settings.weltradeVipPrice;
-    if (amount <= 0) {
+    if (!isIos && amount <= 0) {
       showToast(context, 'This membership is not currently for sale');
       return;
     }
@@ -128,21 +150,30 @@ class _ProfileScreenState extends State<ProfileScreen> {
       _pendingType = type;
     });
     try {
-      final paid = await Navigator.of(context).push<bool>(
-        MaterialPageRoute(
-          builder: (_) => PaymentCheckoutScreen(
-            type: type,
-            serviceName: '$label membership',
-            amount: amount,
-            prefillPhone: session.phone,
-          ),
-        ),
-      );
+      final paid = isIos
+          ? await AppleIap.instance.purchase(
+              type == 'VIP_DERIV'
+                  ? AppleIap.derivVipProductId
+                  : AppleIap.weltradeVipProductId,
+              api,
+            )
+          : await Navigator.of(context).push<bool>(
+              MaterialPageRoute(
+                builder: (_) => PaymentCheckoutScreen(
+                  type: type,
+                  serviceName: '$label membership',
+                  amount: amount,
+                  prefillPhone: session.phone,
+                ),
+              ),
+            );
       if (!mounted) return;
       if (paid == true) {
         showToast(context, '$label unlocked');
         await _load();
       }
+    } on ApiException catch (e) {
+      if (mounted) showMessage(context, 'Could not complete the purchase', e.message);
     } finally {
       if (mounted) {
         setState(() {
@@ -414,8 +445,10 @@ class _ProfileScreenState extends State<ProfileScreen> {
             ],
           ),
           const SizedBox(height: 8),
-          const Text(
-            'VIP rooms unlock automatically after payment is confirmed. Prices are managed by the ATG administrator.',
+          Text(
+            defaultTargetPlatform == TargetPlatform.iOS
+                ? 'VIP access lasts 30 days. Prices are set by Apple and shown in your local currency.'
+                : 'VIP rooms unlock automatically after payment is confirmed. Prices are managed by the ATG administrator.',
             style: AtgText.bodySmall,
           ),
           const SizedBox(height: 14),
@@ -424,14 +457,22 @@ class _ProfileScreenState extends State<ProfileScreen> {
               Expanded(
                 child: _MembershipOption(
                   title: 'Deriv VIP',
-                  price: derivPrice > 0
+                  price: defaultTargetPlatform == TargetPlatform.iOS
+                      ? (_derivStorePrice ?? 'App Store')
+                      : derivPrice > 0
                       ? money(derivPrice)
                       : 'Price unavailable',
                   active: hasDeriv,
                   busy: _pendingType == 'VIP_DERIV',
+                  busyLabel: defaultTargetPlatform == TargetPlatform.iOS
+                      ? 'Purchasing…'
+                      : 'Uploading…',
+                  actionLabel: defaultTargetPlatform == TargetPlatform.iOS
+                      ? 'Buy for 30 days'
+                      : 'Pay proof and join',
                   onTap: hasDeriv ||
-                          settings == null ||
-                          derivPrice <= 0
+                          (defaultTargetPlatform != TargetPlatform.iOS &&
+                              (settings == null || derivPrice <= 0))
                       ? null
                       : () => _join('VIP_DERIV'),
                 ),
@@ -440,14 +481,22 @@ class _ProfileScreenState extends State<ProfileScreen> {
               Expanded(
                 child: _MembershipOption(
                   title: 'Weltrade VIP',
-                  price: weltradePrice > 0
+                  price: defaultTargetPlatform == TargetPlatform.iOS
+                      ? (_weltradeStorePrice ?? 'App Store')
+                      : weltradePrice > 0
                       ? money(weltradePrice)
                       : 'Price unavailable',
                   active: hasWeltrade,
                   busy: _pendingType == 'VIP_WELTRADE',
+                  busyLabel: defaultTargetPlatform == TargetPlatform.iOS
+                      ? 'Purchasing…'
+                      : 'Uploading…',
+                  actionLabel: defaultTargetPlatform == TargetPlatform.iOS
+                      ? 'Buy for 30 days'
+                      : 'Pay proof and join',
                   onTap: hasWeltrade ||
-                          settings == null ||
-                          weltradePrice <= 0
+                          (defaultTargetPlatform != TargetPlatform.iOS &&
+                              (settings == null || weltradePrice <= 0))
                       ? null
                       : () => _join('VIP_WELTRADE'),
                 ),
@@ -516,6 +565,8 @@ class _MembershipOption extends StatelessWidget {
     required this.price,
     required this.active,
     required this.busy,
+    required this.busyLabel,
+    required this.actionLabel,
     required this.onTap,
   });
 
@@ -523,6 +574,8 @@ class _MembershipOption extends StatelessWidget {
   final String price;
   final bool active;
   final bool busy;
+  final String busyLabel;
+  final String actionLabel;
   final VoidCallback? onTap;
 
   @override
@@ -548,8 +601,8 @@ class _MembershipOption extends StatelessWidget {
             const SizedBox(height: 8),
             Text(
               busy
-                  ? 'Uploading…'
-                  : (active ? 'Active membership' : 'Pay proof and join'),
+                  ? busyLabel
+                  : (active ? 'Active membership' : actionLabel),
               style: TextStyle(
                 fontSize: 11,
                 fontWeight: FontWeight.w700,
@@ -601,7 +654,7 @@ class _PurchaseRow extends StatelessWidget {
                 ),
               ),
               Text(
-                money(purchase.amount),
+                money(purchase.amount, currency: purchase.currency),
                 style: TextStyle(
                   fontSize: 14,
                   fontWeight: FontWeight.w800,

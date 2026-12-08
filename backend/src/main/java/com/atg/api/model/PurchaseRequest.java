@@ -15,6 +15,7 @@ public class PurchaseRequest {
     private Type type;
     private Long courseId;
     private BigDecimal amount = BigDecimal.ZERO;
+    private String currency = "USD";
     private String proofUrl;
     private String paymentOrderId;
 
@@ -25,6 +26,7 @@ public class PurchaseRequest {
     private String adminNote;
     private LocalDateTime createdAt = LocalDateTime.now(ZoneOffset.UTC);
     private LocalDateTime reviewedAt;
+    private LocalDateTime membershipExpiresAt;
 
     public Long getId() { return id; }
     public void setId(Long id) { this.id = id; }
@@ -36,6 +38,8 @@ public class PurchaseRequest {
     public void setCourseId(Long courseId) { this.courseId = courseId; }
     public BigDecimal getAmount() { return amount; }
     public void setAmount(BigDecimal amount) { this.amount = amount; }
+    public String getCurrency() { return currency; }
+    public void setCurrency(String currency) { this.currency = currency; }
     public String getProofUrl() { return proofUrl; }
     public void setProofUrl(String proofUrl) { this.proofUrl = proofUrl; }
     public String getPaymentOrderId() { return paymentOrderId; }
@@ -50,4 +54,8 @@ public class PurchaseRequest {
     public void setCreatedAt(LocalDateTime createdAt) { this.createdAt = createdAt; }
     public LocalDateTime getReviewedAt() { return reviewedAt; }
     public void setReviewedAt(LocalDateTime reviewedAt) { this.reviewedAt = reviewedAt; }
+    public LocalDateTime getMembershipExpiresAt() { return membershipExpiresAt; }
+    public void setMembershipExpiresAt(LocalDateTime membershipExpiresAt) {
+        this.membershipExpiresAt = membershipExpiresAt;
+    }
 }

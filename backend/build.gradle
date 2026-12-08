@@ -29,6 +29,7 @@ dependencies {
     runtimeOnly 'io.jsonwebtoken:jjwt-jackson:0.12.6'
 
     implementation 'com.google.firebase:firebase-admin:9.11.0'
+    implementation 'com.apple.itunes.storekit:app-store-server-library:5.2.0'
 
     testImplementation 'org.springframework.boot:spring-boot-starter-test'
 }

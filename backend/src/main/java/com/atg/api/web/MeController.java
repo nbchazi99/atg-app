@@ -34,7 +34,7 @@ public class MeController extends BaseController {
 
     @GetMapping
     public Dtos.UserView profile() {
-        return Dtos.UserView.of(super.me());
+        return Dtos.UserView.authenticated(super.me());
     }
 
     @PutMapping
@@ -48,7 +48,7 @@ public class MeController extends BaseController {
         }
         users.save(user);
         realtime.publish(RealtimeHub.USERS, java.util.Map.of("userId", user.getId(), "kind", "profile"));
-        return Dtos.UserView.of(user);
+        return Dtos.UserView.authenticated(user);
     }
 
     @GetMapping("/history")

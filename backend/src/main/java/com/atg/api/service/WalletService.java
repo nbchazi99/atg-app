@@ -18,6 +18,7 @@ import java.util.Locale;
 @Service
 public class WalletService {
 
+    private static final long VIP_ACCESS_DAYS = 30;
     private static final List<String> SUPPORTED_PAYMENT_METHODS = List.of("EcoCash");
     private static final BigDecimal MAX_VIP_PRICE = BigDecimal.valueOf(100000);
 
@@ -324,12 +325,29 @@ public class WalletService {
                 enrollments.save(enrollment);
             }
         } else if (purchase.getType() == PurchaseRequest.Type.VIP_DERIV) {
-            user.grantMembership(User.Membership.DERIV_VIP);
+            user.grantMembershipUntil(
+                    User.Membership.DERIV_VIP,
+                    vipExpiryForPurchase(user, purchase, User.Membership.DERIV_VIP));
             users.save(user);
         } else {
-            user.grantMembership(User.Membership.WELTRADE_VIP);
+            user.grantMembershipUntil(
+                    User.Membership.WELTRADE_VIP,
+                    vipExpiryForPurchase(user, purchase, User.Membership.WELTRADE_VIP));
             users.save(user);
         }
+    }
+
+    private LocalDateTime vipExpiryForPurchase(
+            User user, PurchaseRequest purchase, User.Membership membership) {
+        LocalDateTime expiresAt = purchase.getMembershipExpiresAt();
+        if (expiresAt != null) return expiresAt;
+        LocalDateTime now = LocalDateTime.now(ZoneOffset.UTC);
+        LocalDateTime currentExpiry = user.membershipExpiresAt(membership);
+        LocalDateTime start = currentExpiry != null && currentExpiry.isAfter(now)
+                ? currentExpiry : now;
+        purchase.setMembershipExpiresAt(start.plusDays(VIP_ACCESS_DAYS));
+        purchases.save(purchase);
+        return purchase.getMembershipExpiresAt();
     }
 
     public PurchaseRequest recordSettledGatewayPurchase(User user, PurchaseRequest.Type type,
@@ -366,6 +384,58 @@ public class WalletService {
         purchase.setAdminNote("Paid via Dischub order " + orderId);
         purchase = purchases.save(purchase);
 
+        applyApprovedPurchase(purchase);
+        return purchase;
+    }
+
+    public PurchaseRequest recordAppleIapPurchase(
+            User user,
+            PurchaseRequest.Type type,
+            Long courseId,
+            BigDecimal amount,
+            String currency,
+            String transactionId,
+            LocalDateTime purchasedAt) {
+        String purchaseOrderId = "apple:" + transactionId;
+        var existing = purchases.findByPaymentOrderId(purchaseOrderId);
+        if (existing.isPresent()) {
+            PurchaseRequest purchase = existing.get();
+            if (!user.getId().equals(purchase.getUserId())) {
+                throw new ResponseStatusException(HttpStatus.CONFLICT,
+                        "This App Store transaction is already linked to another account");
+            }
+            if (purchase.getStatus() == PurchaseRequest.Status.APPROVED) applyApprovedPurchase(purchase);
+            return purchase;
+        }
+
+        WalletTransaction transaction = new WalletTransaction();
+        transaction.setUserId(user.getId());
+        transaction.setType(WalletTransaction.Type.PURCHASE);
+        transaction.setDescription(type == PurchaseRequest.Type.COURSE
+                ? "Course purchase" : (type == PurchaseRequest.Type.VIP_DERIV
+                ? "Deriv VIP membership" : "Weltrade VIP membership"));
+        transaction.setAmount(amount);
+        transaction.setCurrency(currency);
+        transaction.setStatus(WalletTransaction.Status.COMPLETED);
+        transactions.save(transaction);
+
+        PurchaseRequest purchase = new PurchaseRequest();
+        purchase.setUserId(user.getId());
+        purchase.setType(type);
+        purchase.setCourseId(courseId);
+        purchase.setAmount(amount);
+        purchase.setCurrency(currency);
+        purchase.setProofUrl("app-store:" + transactionId);
+        purchase.setPaymentOrderId(purchaseOrderId);
+        purchase.setStatus(PurchaseRequest.Status.APPROVED);
+        purchase.setTransactionId(transaction.getId());
+        purchase.setCreatedAt(purchasedAt);
+        purchase.setReviewedAt(purchasedAt);
+        purchase.setAdminNote("Verified App Store transaction " + transactionId);
+        if (type != PurchaseRequest.Type.COURSE) {
+            purchase.setMembershipExpiresAt(purchasedAt.plusDays(VIP_ACCESS_DAYS));
+        }
+        purchases.save(purchase);
         applyApprovedPurchase(purchase);
         return purchase;
     }

@@ -1179,7 +1179,7 @@ class TxRow extends StatelessWidget {
                 crossAxisAlignment: CrossAxisAlignment.end,
                 children: [
                   Text(
-                    money(tx.amount),
+                    money(tx.amount, currency: tx.currency),
                     style: TextStyle(
                       fontSize: 14,
                       fontWeight: FontWeight.w800,

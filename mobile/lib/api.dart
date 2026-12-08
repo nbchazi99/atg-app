@@ -802,6 +802,20 @@ class Api {
     return PaymentTx.fromJson((data as Map).cast<String, dynamic>());
   }
 
+  Future<void> verifyApplePurchase({
+    required String productId,
+    required String signedTransaction,
+  }) async {
+    await _send(
+      'POST',
+      'api/payments/apple/verify',
+      body: {
+        'productId': productId,
+        'signedTransaction': signedTransaction,
+      },
+    );
+  }
+
   Future<List<PaymentTx>> paymentHistory() async {
     final data = await _send('GET', 'api/payments/history');
     return _parseList(data, PaymentTx.fromJson);
