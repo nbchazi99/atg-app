@@ -87,7 +87,7 @@ class SettingsScreen extends StatelessWidget {
                     SurfaceCard(
                       padding: const EdgeInsets.all(14),
                       onTap: () => _openPrivacyPolicy(context),
-                      child: const Row(
+                      child: Row(
                         children: [
                           Icon(
                             Icons.privacy_tip_outlined,
