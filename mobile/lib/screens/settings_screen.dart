@@ -1,7 +1,9 @@
 import 'package:flutter/material.dart';
 
 import '../app_state.dart';
+import '../linked_text.dart';
 import '../responsive.dart';
+import '../session.dart';
 import '../theme.dart';
 import '../widgets.dart';
 
@@ -17,6 +19,13 @@ class SettingsScreen extends StatelessWidget {
       if (context.mounted) {
         showToast(context, 'Could not save appearance preference: $error');
       }
+    }
+  }
+
+  Future<void> _openPrivacyPolicy(BuildContext context) async {
+    final opened = await openWebLink(Session.privacyPolicyUrl);
+    if (!opened && context.mounted) {
+      showToast(context, 'Could not open the privacy policy');
     }
   }
 
@@ -68,6 +77,40 @@ class SettingsScreen extends StatelessWidget {
                             value: session.isDarkMode,
                             onChanged: (value) => _saveDarkMode(context, value),
                             activeTrackColor: AtgColors.primary,
+                          ),
+                        ],
+                      ),
+                    ),
+                    const SizedBox(height: 18),
+                    const SectionLabel('LEGAL'),
+                    const SizedBox(height: 8),
+                    SurfaceCard(
+                      padding: const EdgeInsets.all(14),
+                      onTap: () => _openPrivacyPolicy(context),
+                      child: const Row(
+                        children: [
+                          Icon(
+                            Icons.privacy_tip_outlined,
+                            color: AtgColors.gold,
+                            size: 20,
+                          ),
+                          SizedBox(width: 10),
+                          Expanded(
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Text('Privacy policy', style: AtgText.h3),
+                                SizedBox(height: 2),
+                                Text(
+                                  'View how ATG handles and protects your information.',
+                                  style: AtgText.small,
+                                ),
+                              ],
+                            ),
+                          ),
+                          Icon(
+                            Icons.chevron_right_rounded,
+                            color: AtgColors.muted,
                           ),
                         ],
                       ),

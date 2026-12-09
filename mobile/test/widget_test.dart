@@ -50,6 +50,13 @@ void main() {
     expect(session.isDarkMode, isTrue);
   });
 
+  test('ATG privacy policy points to the configured public URL', () {
+    expect(
+      Session.privacyPolicyUrl,
+      'https://atgtraders.co.zw/privacy-policy',
+    );
+  });
+
   test('settings keep EcoCash as the only supported payment method', () {
     final settings = Settings.fromJson(const {});
 

@@ -18,6 +18,9 @@ class Session extends ChangeNotifier {
     return 'https://atgtraders.co.zw/';
   }
 
+  static const privacyPolicyUrl =
+      'https://atgtraders.co.zw/privacy-policy';
+
   String get server => defaultServer;
 
   String? get token => _prefs.getString('token');
