@@ -17,7 +17,8 @@ gradle bootRun
 ```
 
 Configure `GOOGLE_APPLICATION_CREDENTIALS` for Firebase Admin, `ATG_UPLOAD_DIR` for persistent uploads, and `ATG_BASE_URL` to the public HTTPS API origin when running outside Render.
-The API root (`GET /`) returns a minimal public health status; protected API routes still require authentication.
+The API root (`GET /`) serves the public ATG company website. The public API health check is
+available at `GET /api/health`; protected API routes still require authentication.
 
 ## In-app EcoCash checkout
 

@@ -49,7 +49,8 @@ public class SecurityConfig implements WebMvcConfigurer {
                 .exceptionHandling(e -> e.authenticationEntryPoint(
                         (request, response, exception) -> response.setStatus(HttpServletResponse.SC_UNAUTHORIZED)))
                 .authorizeHttpRequests(auth -> auth
-                        .requestMatchers(HttpMethod.GET, "/", "/support", "/privacy-policy", "/api/auth/**", "/api/settings/public",
+                        .requestMatchers(HttpMethod.GET, "/", "/site/**", "/support", "/privacy-policy",
+                                "/api/health", "/api/auth/**", "/api/settings/public",
                                 "/api/support/guest/**",
                                 "/api/support/conversations/*/attachments",
                                 "/api/payments/webhook/dischub",
